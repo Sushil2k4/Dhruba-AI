@@ -1,5 +1,15 @@
+import { useReducedMotion } from "framer-motion";
 import { useState } from "react";
-import { ArrowUpRight, Pause, Play, Trash2, Plus, Globe2 } from "lucide-react";
+import {
+  ArrowUpRight,
+  Pause,
+  Play,
+  Trash2,
+  Plus,
+  Globe2,
+  TimerReset,
+  Flame,
+} from "lucide-react";
 import {
   AreaChart,
   Area,
@@ -24,6 +34,7 @@ import {
 import { Health, Metrics, Tile, Wait, OpenIncidents } from "./ui";
 
 function Chart({ span, slo }: { span: string; slo: number }) {
+  const reduce = useReducedMotion();
   const { data, error } = usePoll<{
     points: { time: number; success: number | null }[];
     period: number;
@@ -47,7 +58,7 @@ function Chart({ span, slo }: { span: string; slo: number }) {
       ) : !samples.length ? (
         <p>Insufficient data</p>
       ) : (
-        <ResponsiveContainer width="100%" height={276}>
+        <ResponsiveContainer width="100%" height={262}>
           <AreaChart
             data={data.points}
             margin={{ top: 18, right: 34, bottom: 5, left: 0 }}
@@ -73,12 +84,18 @@ function Chart({ span, slo }: { span: string; slo: number }) {
             />
             <YAxis
               domain={[floor, 100]}
-              tickFormatter={(x) => x + "%"}
+              tickFormatter={(x) => fmt(x, "%", 2)}
               axisLine={false}
               tickLine={false}
               width={66}
             />
             <Tooltip
+              contentStyle={{
+                borderRadius: 10,
+                boxShadow: "0 6px 20px #00242514",
+                border: "1px solid #cadaD5",
+              }}
+              cursor={{ stroke: "#426d71", strokeDasharray: "4 3" }}
               labelFormatter={(x) => clock(Number(x))}
               formatter={(v) => [fmt(Number(v), "%", 3), "Success"]}
             />
@@ -88,7 +105,16 @@ function Chart({ span, slo }: { span: string; slo: number }) {
               stroke="#00796e"
               strokeWidth={2.5}
               fill="url(#shade)"
-              isAnimationActive={false}
+              isAnimationActive={!reduce}
+              animationBegin={0}
+              animationDuration={380}
+              animationEasing="ease-out"
+              activeDot={{
+                r: 5,
+                strokeWidth: 2,
+                stroke: "#fff",
+                fill: "#008274",
+              }}
               dot={samples.length === 1}
             />
             <ReferenceLine
@@ -103,6 +129,50 @@ function Chart({ span, slo }: { span: string; slo: number }) {
     </section>
   );
 }
+
+function Allowance({ m }: { m: Stats }) {
+  const exceeded = m.remaining != null && m.remaining < 0;
+  const remaining = Math.max(0, Math.min(100, m.remaining ?? 0));
+  return (
+    <aside className={"budget" + (exceeded ? " breached" : "")}>
+      <small>Error budget remaining · {m.window}</small>
+      <div className="dial">
+        <svg viewBox="0 0 222 120" aria-hidden="true">
+          <defs>
+            <path
+              id="gauge"
+              d="M 9 111 A 102 102 0 0 1 213 111"
+              pathLength="100"
+            />
+          </defs>
+          <use href="#gauge" stroke="#ffffff24" />
+          <use
+            href="#gauge"
+            className="allowance"
+            strokeDasharray={remaining + " 100"}
+          />
+          <use href="#gauge" stroke="#09292e" strokeDasharray=".35 1.65" />
+        </svg>
+        <b>{fmt(m.remaining, "%", 1)}</b>
+      </div>
+      <small>
+        {m.remaining == null
+          ? "Insufficient data"
+          : (exceeded ? "Budget exceeded · " : "") +
+            fmt(m.consumed, "% consumed")}
+      </small>
+      <div className="budget-pair">
+        <Tile icon={Flame} title="Burn rate" value={fmt(m.burn, "×")} />
+        <Tile
+          icon={TimerReset}
+          title="MTTR"
+          value={fmt(m.mttr, " s", 1)}
+          sub="All resolved"
+        />
+      </div>
+    </aside>
+  );
+}
 function Websites({ span }: { span: string }) {
   const { data, error, refresh } = usePoll<Site[]>("sites?window=" + span);
   const [form, show] = useState(false);
@@ -115,18 +185,19 @@ function Websites({ span }: { span: string }) {
     });
   }
   return (
-    <section className="panel">
+    <section className="panel websites">
       <div className="row">
         <h3 className="flex items-center gap-2">
           <Globe2 size={20} /> External websites
         </h3>
         <button
           disabled={action.busy}
+          aria-expanded={form}
           onClick={() => {
             action.clear();
             show(!form);
           }}
-          className="btn"
+          className={form ? "btn" : "btn primary"}
         >
           {form ? (
             "Cancel"
@@ -143,7 +214,7 @@ function Websites({ span }: { span: string }) {
       </p>
       {form && (
         <form
-          className="flex items-end gap-3 flex-wrap my-5"
+          className="site-form flex items-end gap-3 flex-wrap my-5"
           onSubmit={(e) => {
             e.preventDefault();
             const values = Object.fromEntries(new FormData(e.currentTarget));
@@ -202,16 +273,27 @@ function Websites({ span }: { span: string }) {
       {action.error && <Wait error={action.error} />}
       {!data ? (
         <Wait error={error} />
+      ) : !data.length && !form ? (
+        <div className="website-empty">
+          <Globe2 size={24} />
+          <div>
+            <strong>No websites monitored</strong>
+            <p>Add a public URL to track availability and response time.</p>
+          </div>
+        </div>
       ) : (
         data.map((s) => (
-          <div className="row item" key={s.id}>
+          <div className="row item monitor" key={s.id}>
             <div className="site">
               <strong>{s.name}</strong>
               <small>{s.url}</small>
             </div>
             <div>
               <strong
-                className={!s.paused && s.checked_at && !s.ok ? "bad" : ""}
+                className={
+                  "probe " +
+                  (s.paused || !s.checked_at ? "" : s.ok ? "good" : "bad")
+                }
               >
                 {s.paused ? "Paused" : s.detail || "Waiting for probe"}
               </strong>
@@ -283,8 +365,7 @@ export default function Dashboard() {
   return (
     <div className="wrap page">
       <div className="eyebrow">
-        Internal service &nbsp; / &nbsp; Commerce API{" "}
-        {m && <Health ok={m.healthy} />}
+        Commerce API {m && <Health ok={m.healthy} />}
       </div>
       <div className="row title">
         <h2>Reliability dashboard</h2>
@@ -315,7 +396,7 @@ export default function Dashboard() {
         <Wait error={error} />
       ) : (
         <>
-          <div className="row mb-4">
+          <div className="row sampling">
             <small>
               Refreshed · {date(m.refreshed)} &nbsp; / &nbsp; Scrape{" "}
               {clock(m.scrape)} &nbsp; / &nbsp; Last {span}
@@ -345,22 +426,7 @@ export default function Dashboard() {
           <Metrics m={m} />
           <div className="visuals">
             <Chart span={span} slo={m.slo} />
-            <aside>
-              <small>Error budget remaining · {span}</small>
-              <b>{fmt(m.remaining, "%", 1)}</b>
-              <div className="meter">
-                <div style={{ width: Math.max(0, m.remaining ?? 0) + "%" }} />
-              </div>
-              <small>
-                {m.remaining == null
-                  ? "Insufficient data"
-                  : m.remaining < 0
-                    ? "Budget exceeded"
-                    : fmt(m.consumed, "% consumed")}
-              </small>
-              <Tile title={"Burn rate · " + span} value={fmt(m.burn, "×")} />
-              <Tile title="MTTR · all resolved" value={fmt(m.mttr, " s", 1)} />
-            </aside>
+            <Allowance m={m} />
           </div>
         </>
       )}

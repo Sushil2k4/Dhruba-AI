@@ -1,5 +1,15 @@
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Download, Sparkles } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  Sparkles,
+  Search,
+  ChevronRight,
+  Check,
+  ShieldCheck,
+  FlaskConical,
+} from "lucide-react";
 import {
   api,
   code,
@@ -12,9 +22,47 @@ import {
 } from "./api";
 import { Wait, Tile } from "./ui";
 
+function Badge({ i }: { i: Incident }) {
+  return (
+    <span
+      className={"status " + (i.archived ? "archived" : i.status.toLowerCase())}
+    >
+      <i className="dot" />
+      {i.archived ? "Archived" : i.status}
+    </span>
+  );
+}
+function Timeline({ events }: { events: Detail["events"] }) {
+  const [expanded, toggle] = useState<number | null>(null);
+  return (
+    <section className="panel timeline">
+      <h3>Incident timeline</h3>
+      {events.map((event, k) => {
+        const visible = (expanded ?? events.length - 1) === k;
+        return (
+          <div className={"event " + event.kind.toLowerCase()} key={k}>
+            <button
+              aria-expanded={visible}
+              onClick={() => toggle(visible ? -1 : k)}
+            >
+              <span>
+                <strong>{event.kind}</strong>
+                <small>{date(event.timestamp)}</small>
+              </span>
+              <ChevronRight size={16} />
+            </button>
+            {visible && <p>{event.description}</p>}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
 function Evidence({ id }: { id: number }) {
   const { data: i, error, refresh } = usePoll<Detail>("incidents/" + id);
   const action = useAction();
+  const [downloaded, done] = useState(false);
+  const [exporting, startExport] = useState(false);
   if (!i) return <Wait error={error} />;
   const e = i.evidence;
   const local = i.service === "demo";
@@ -28,11 +76,14 @@ function Evidence({ id }: { id: number }) {
           : "";
   const download = () =>
     action.run(async () => {
+      startExport(true);
+      done(false);
       const text = await api<string>("incidents/" + id + "/postmortem", "POST");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
       a.download = code(id) + ".md";
       a.click();
+      done(true);
       setTimeout(() => URL.revokeObjectURL(a.href), 3000);
       refresh();
     });
@@ -49,13 +100,16 @@ function Evidence({ id }: { id: number }) {
       </div>
       <div className="row title">
         <h2>{i.rule}</h2>
-        <span className="mono">
-          {i.archived ? "Monitor removed" : i.status}
-        </span>
+        <Badge i={i} />
       </div>
       <div className="tiles">
         <Tile
-          title={i.metric + " at detection · " + e.window}
+          title={
+            i.metric[0].toUpperCase() +
+            i.metric.slice(1) +
+            " at detection · " +
+            e.window
+          }
           value={fmt(i.triggering_value, unit)}
           sub={"Threshold > " + i.threshold + unit}
         />
@@ -81,7 +135,9 @@ function Evidence({ id }: { id: number }) {
       </div>
       <div className="details">
         <section className="panel">
-          <h3>Detection evidence</h3>
+          <h3 className="flex items-center gap-2">
+            <ShieldCheck size={20} /> Detection evidence
+          </h3>
           <p>
             {local ? "Request success" : "Probe availability"}{" "}
             {fmt(e.success, "%")} · SLO {e.slo}%{" "}
@@ -104,16 +160,7 @@ function Evidence({ id }: { id: number }) {
               : "No logs available at detection."}
           </div>
         </section>
-        <section className="panel">
-          <h3>Incident timeline</h3>
-          {i.events.map((event, k) => (
-            <div className="event" key={k}>
-              <strong>{event.kind}</strong>
-              <small>{date(event.timestamp)}</small>
-              <p>{event.description}</p>
-            </div>
-          ))}
-        </section>
+        <Timeline events={i.events} />
       </div>
       <section className="panel ai">
         <div className="row">
@@ -127,6 +174,7 @@ function Evidence({ id }: { id: number }) {
                 className="btn primary"
                 onClick={() =>
                   action.run(async () => {
+                    startExport(false);
                     await api("incidents/" + id + "/analyze", "POST");
                     refresh();
                   })
@@ -142,25 +190,42 @@ function Evidence({ id }: { id: number }) {
             )}
           </div>
         </div>
-        {action.busy && <Wait />}
+        <p>
+          AI-generated hypotheses require verification against the recorded
+          evidence.
+        </p>
+        {action.busy && (
+          <div className="loading" role="status">
+            {exporting
+              ? "Preparing Markdown postmortem…"
+              : "Reviewing the detection evidence…"}
+          </div>
+        )}
+        {downloaded && (
+          <p role="status" className="flex gap-2 items-center">
+            <Check size={16} /> Download started · {code(id)}.md
+          </p>
+        )}
         {action.error && <Wait error={action.error} />}
         {i.analysis ? (
           <>
             <small>Saved analysis · {i.model}</small>
-            {Object.entries(i.analysis).map(([label, content]) => (
-              <div key={label}>
-                <h4>{label.replaceAll("_", " ")}</h4>
-                {typeof content === "string" ? (
-                  <p>{content}</p>
-                ) : (
-                  <ul>
-                    {content.map((x, k) => (
-                      <li key={k}>{x}</li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ))}
+            <div className="insights">
+              {Object.entries(i.analysis).map(([label, content]) => (
+                <div key={label}>
+                  <h4>{label.replaceAll("_", " ")}</h4>
+                  {typeof content === "string" ? (
+                    <p>{content}</p>
+                  ) : (
+                    <ul>
+                      {content.map((x, k) => (
+                        <li key={k}>{x}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
           </>
         ) : (
           <p>
@@ -172,8 +237,47 @@ function Evidence({ id }: { id: number }) {
     </>
   );
 }
-function History() {
+function Timestamp({ value }: { value: Incident["resolved_at"] }) {
+  if (!value) return <>—</>;
+  const instant = new Date(value * 1000);
+  return (
+    <time className="timestamp" dateTime={instant.toISOString()}>
+      {instant.toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })}
+      <span>{instant.toLocaleTimeString("en-GB")}</span>
+    </time>
+  );
+}
+const emptyFilters = { q: "", status: "", severity: "" };
+type Filters = typeof emptyFilters;
+
+function History({
+  filters,
+  set,
+}: {
+  filters: Filters;
+  set: (next: Filters) => void;
+}) {
   const { data, error } = usePoll<Incident[]>("incidents");
+  const { q, status, severity } = filters;
+  function filter(key: keyof Filters, value: string) {
+    set({ ...filters, [key]: value });
+  }
+  const rows = data?.filter(
+    (i) =>
+      (!severity || severity === i.severity) &&
+      (!status ||
+        (status === "open"
+          ? !i.resolved_at && !i.archived
+          : status === (i.archived ? "ARCHIVED" : i.status))) &&
+      [code(i.id), i.rule, i.service_name, i.metric]
+        .join(" ")
+        .toLowerCase()
+        .includes(q.trim().toLowerCase()),
+  );
   return (
     <>
       <div className="eyebrow">
@@ -182,10 +286,11 @@ function History() {
       <div className="row title">
         <h2>Incidents</h2>
         <Link className="btn" to="/lab">
-          Reliability Lab →
+          <FlaskConical size={16} />
+          Reliability Lab
         </Link>
       </div>
-      {!data ? (
+      {!rows || !data ? (
         <Wait error={error} />
       ) : !data.length ? (
         <div className="panel">
@@ -193,46 +298,127 @@ function History() {
           <p>Two consecutive violations will create an incident here.</p>
         </div>
       ) : (
-        <div className="panel history">
-          {data.map((i) => (
-            <Link className="record" key={i.id} to={"?id=" + i.id}>
-              <div>
-                <span className="mono">{code(i.id)}</span>
-                <strong>{i.rule}</strong>
-                <small>
-                  {i.service_name} · {i.severity}
-                </small>
+        <section className="panel history">
+          <div className="filters">
+            <label className="find">
+              <Search size={17} />
+              <input
+                type="search"
+                aria-label="Search incidents"
+                placeholder="Search ID, service or rule"
+                value={q}
+                onChange={(e) => filter("q", e.target.value)}
+              />
+            </label>
+            <select
+              aria-label="Incident status"
+              value={status}
+              onChange={(e) => filter("status", e.target.value)}
+            >
+              <option value="">All statuses</option>
+              <option value="open">All open</option>
+              {[
+                "ACTIVE",
+                "INVESTIGATING",
+                "RECOVERING",
+                "RESOLVED",
+                "ARCHIVED",
+              ].map((x) => (
+                <option key={x} value={x}>
+                  {x[0] + x.slice(1).toLowerCase()}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Severity"
+              value={severity}
+              onChange={(e) => filter("severity", e.target.value)}
+            >
+              <option value="">All severities</option>
+              <option>Critical</option>
+              <option>Warning</option>
+            </select>
+            <small aria-live="polite">
+              {rows.length} of {data.length}
+            </small>
+          </div>
+          {!rows.length ? (
+            <div className="no-results">
+              No matching incidents.{" "}
+              <button className="textlink" onClick={() => set(emptyFilters)}>
+                Clear filters
+              </button>
+            </div>
+          ) : (
+            <div role="table" aria-label="Incident history">
+              <div className="columns" role="row">
+                {[
+                  "Incident",
+                  "Severity",
+                  "Status",
+                  "Detected",
+                  "Resolved",
+                  "Recovery",
+                ].map((h) => (
+                  <span key={h} role="columnheader">
+                    {h}
+                  </span>
+                ))}
               </div>
-              <span
-                className={"mono " + (i.resolved_at || i.archived ? "" : "bad")}
-              >
-                {i.archived ? "Archived" : i.status}
-              </span>
-              <div>
-                <small>Detected</small>
-                <span>{date(i.detected_at)}</span>
-              </div>
-              <div>
-                <small>Resolved</small>
-                <span>{date(i.resolved_at)}</span>
-              </div>
-              <div>
-                <small>Recovery</small>
-                <span>{fmt(i.recovery_duration, " s", 1)}</span>
-              </div>
-            </Link>
-          ))}
-        </div>
+              {rows.map((i) => (
+                <div role="row" className="record-row" key={i.id}>
+                  <div role="cell">
+                    <Link className="record" to={"?id=" + i.id}>
+                      <small>
+                        {code(i.id)} · {i.service_name}
+                      </small>
+                      <strong>{i.rule}</strong>
+                    </Link>
+                  </div>
+                  <div
+                    role="cell"
+                    className={"severity " + i.severity.toLowerCase()}
+                  >
+                    <i />
+                    {i.severity}
+                  </div>
+                  <div role="cell">
+                    <Badge i={i} />
+                  </div>
+                  <div role="cell">
+                    <small>Detected</small>
+                    <Timestamp value={i.detected_at} />
+                  </div>
+                  <div role="cell">
+                    <small>Resolved</small>
+                    <Timestamp value={i.resolved_at} />
+                  </div>
+                  <div role="cell">
+                    <small>Recovery</small>
+                    {fmt(i.recovery_duration, " s", 1)}
+                    <ChevronRight size={17} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       )}
     </>
   );
 }
 export default function Incidents() {
+  // Keep filters while investigating a record without navigating on each keystroke.
+  const [filters, setFilters] = useState(emptyFilters);
   const [params] = useSearchParams();
   const id = Number(params.get("id"));
   return (
     <div className="wrap page">
-      {id ? <Evidence key={id} id={id} /> : <History />}
+      {id ? (
+        <Evidence key={id} id={id} />
+      ) : (
+        <History filters={filters} set={setFilters} />
+      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { lazy, Suspense, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -8,87 +9,87 @@ import {
   useLocation,
 } from "react-router-dom";
 import { Github, ArrowUpRight } from "lucide-react";
-import { MotionConfig, motion } from "framer-motion";
+import { MotionConfig } from "framer-motion";
 import Home from "./Home";
-import { lazy, Suspense, useEffect } from "react";
-const Dashboard = lazy(() => import("./Dashboard"));
 import Incidents from "./Incidents";
 import Lab from "./Lab";
 import "@fontsource-variable/manrope";
+import "@fontsource/instrument-serif/latin-400-italic.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "./style.css";
+import "./observatory/story.css";
 
+const Dashboard = lazy(() => import("./Dashboard"));
+const links = [
+  ["/", "Overview"],
+  ["/dashboard", "Dashboard"],
+  ["/incidents", "Incidents"],
+  ["/lab", "Reliability Lab"],
+];
+const configured = import.meta.env.VITE_GITHUB_URL || "";
+const repo = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/i.test(configured)
+  ? configured
+  : "https://github.com/Sushil2k4/Dhruba-AI";
 function App() {
   const loc = useLocation();
+  const current = links.find((l) => l[0] === loc.pathname) ?? links[0];
+  const home = current[0] === "/";
+  const incidentId = new URLSearchParams(loc.search).get("id");
   useEffect(() => {
-    // Browsers can return a Promise from scrollTo. React expects a cleanup function or void.
     window.scrollTo(0, 0);
-  }, [loc.pathname, loc.search]);
-  const configured = import.meta.env.VITE_GITHUB_URL || "";
-  const repo = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/i.test(configured)
-    ? configured
-    : "";
+    document.title =
+      "Dhruba AI · " + (home ? "Constant Amidst Chaos." : current[1]);
+  }, [loc.pathname, incidentId, home, current]);
   return (
     <MotionConfig reducedMotion="user">
-      <header>
-        <div className="wrap bar">
-          <Link to="/" className="brand">
-            <img width="36" src="/star.svg" alt="" />
-            Dhruba AI
-          </Link>
-          <nav>
-            {["Overview", "Dashboard", "Incidents", "Reliability Lab"].map(
-              (n, i) => (
-                <NavLink
-                  key={n}
-                  to={["/", "/dashboard", "/incidents", "/lab"][i]}
-                >
-                  {n}
+      <div className={home ? "experience" : "console"}>
+        <a className="skip" href="#main">
+          Skip to content
+        </a>
+        <header>
+          <div className="wrap bar">
+            <Link to="/" className="brand">
+              <img width="40" src="/star.svg" alt="" />
+              <span>
+                Dhruba <span>AI</span>
+              </span>
+            </Link>
+            <nav aria-label="Main">
+              {links.map(([path, label]) => (
+                <NavLink key={path} to={path}>
+                  {label}
                 </NavLink>
-              ),
-            )}
-          </nav>
-          <a
-            className="github"
-            href={
-              repo || "https://github.com/search?q=dhruba-ai&type=repositories"
-            }
-            title={repo ? "View repository" : "Search GitHub for Dhruba AI"}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <Github size={17} /> GitHub <ArrowUpRight size={15} />
-          </a>
-        </div>
-      </header>
-      <motion.main
-        key={loc.pathname}
-        initial={{ y: 4 }}
-        animate={{ y: 0 }}
-        transition={{ duration: 0.25 }}
-      >
-        <Routes>
-          <Route
-            path="/dashboard"
-            element={
-              <Suspense
-                fallback={<div className="wrap page">Loading dashboard…</div>}
-              >
-                <Dashboard />
-              </Suspense>
-            }
-          />
-          <Route path="/incidents" element={<Incidents />} />
-          <Route path="/lab" element={<Lab />} />
-          <Route path="*" element={<Home />} />
-        </Routes>
-      </motion.main>
-      <footer>
-        <div className="wrap flex flex-wrap justify-between gap-3">
-          <div>Dhruba AI &nbsp; / &nbsp; Constant Amidst Chaos.</div>
-          <a href="http://localhost:8000/docs">API documentation ↗</a>
-        </div>
-      </footer>
+              ))}
+            </nav>
+            <a className="github" href={repo} target="_blank" rel="noreferrer">
+              <Github size={17} /> GitHub <ArrowUpRight size={15} />
+            </a>
+          </div>
+        </header>
+        <main id="main" key={loc.pathname}>
+          <Routes>
+            <Route
+              path="/dashboard"
+              element={
+                <Suspense
+                  fallback={<div className="wrap page">Loading dashboard…</div>}
+                >
+                  <Dashboard />
+                </Suspense>
+              }
+            />
+            <Route path="/incidents" element={<Incidents />} />
+            <Route path="/lab" element={<Lab />} />
+            <Route path="*" element={<Home />} />
+          </Routes>
+        </main>
+        <footer>
+          <div className="wrap row">
+            <span>Dhruba AI &nbsp; / &nbsp; Constant Amidst Chaos.</span>
+            <a href="http://localhost:8000/docs">API documentation ↗</a>
+          </div>
+        </footer>
+      </div>
     </MotionConfig>
   );
 }
