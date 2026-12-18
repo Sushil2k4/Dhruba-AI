@@ -1,0 +1,78 @@
+name: dhruba-ai
+x-check: &check
+  interval: 5s
+  timeout: 4s
+  retries: 12
+services:
+  demo:
+    build: ./demo-app
+    ports: ["127.0.0.1:8001:8001"]
+    environment:
+      LOCAL_DEMO: ${LOCAL_DEMO:-true}
+    healthcheck:
+      <<: *check
+      test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://127.0.0.1:8001/ready')"]
+  traffic:
+    build: ./traffic-generator
+    restart: on-failure
+    depends_on:
+      demo: {condition: service_healthy}
+    environment:
+      TRAFFIC_RPS: ${TRAFFIC_RPS:-4}
+    healthcheck:
+      <<: *check
+      test: ["CMD","python","-c","import os,time,sys; sys.exit(time.time() - os.stat('/tmp/traffic-response').st_mtime > 12)"]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - series:/prometheus
+    healthcheck:
+      <<: *check
+      test: ["CMD","wget","-qO-","http://127.0.0.1:9090/-/ready"]
+  backend:
+    build: ./backend
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["records:/data"]
+    environment:
+      DB_PATH: /data/monitor.db
+      PROMETHEUS: http://prometheus:9090
+      DEMO: http://demo:8001
+      LOCAL_DEMO: ${LOCAL_DEMO:-true}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+    depends_on:
+      demo: {condition: service_healthy}
+      prometheus: {condition: service_healthy}
+    healthcheck:
+      <<: *check
+      test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health')"]
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_GITHUB_URL: ${VITE_GITHUB_URL:-}
+    depends_on:
+      backend: {condition: service_healthy}
+    ports: ["127.0.0.1:5173:80"]
+    healthcheck:
+      <<: *check
+      test: ["CMD","wget","-qO-","http://127.0.0.1/"]
+  grafana:
+    image: grafana/grafana:12.3.1
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/dashboards:ro
+    healthcheck:
+      <<: *check
+      test: ["CMD","wget","-qO-","http://127.0.0.1:3000/api/health"]
+volumes:
+  series:
+  records:
