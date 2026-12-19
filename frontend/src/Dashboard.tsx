@@ -36,7 +36,15 @@ import {
 } from "./api";
 import { Health, Metrics, Tile, Wait, OpenIncidents } from "./ui";
 
-function Chart({ span, slo }: { span: string; slo: number }) {
+function Chart({
+  span,
+  slo,
+  paused,
+}: {
+  span: string;
+  slo: number;
+  paused: boolean;
+}) {
   const reduce = useReducedMotion();
   const { data, error } = usePoll<{
     points: { time: number; success: number | null }[];
@@ -71,7 +79,7 @@ function Chart({ span, slo }: { span: string; slo: number }) {
           >
             <defs>
               <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
-                <stop stopColor="#6cebd4" stopOpacity=".19" />
+                <stop stopColor="#8de7d1" stopOpacity=".19" />
                 <stop offset="1" stopColor="#6cebd4" stopOpacity=".01" />
               </linearGradient>
             </defs>
@@ -100,7 +108,7 @@ function Chart({ span, slo }: { span: string; slo: number }) {
             <Tooltip
               contentStyle={{
                 borderRadius: 10,
-                backgroundColor: "#0b2028",
+                backgroundColor: "#142022",
                 color: "#dcecea",
                 boxShadow: "0 6px 20px #00242514",
                 border: "1px solid #31535c",
@@ -112,10 +120,10 @@ function Chart({ span, slo }: { span: string; slo: number }) {
             <Area
               dataKey="success"
               type="linear"
-              stroke="#74ebd0"
+              stroke="#8be4c9"
               strokeWidth={2.5}
               fill="url(#shade)"
-              isAnimationActive={!reduce}
+              isAnimationActive={!reduce && !paused}
               animationBegin={0}
               animationDuration={380}
               animationEasing="ease-out"
@@ -129,7 +137,7 @@ function Chart({ span, slo }: { span: string; slo: number }) {
             />
             <ReferenceLine
               y={slo}
-              stroke="#eebb76"
+              stroke="#ff8053"
               strokeWidth={1.5}
               strokeDasharray="6 5"
             />
@@ -147,32 +155,10 @@ function Allowance({ m }: { m: Stats }) {
     <aside className={"budget" + (exceeded ? " breached" : "")}>
       <small>Error budget remaining · {m.window}</small>
       <div className="dial">
-        <svg viewBox="0 0 222 120" aria-hidden="true">
-          <defs>
-            <path
-              id="gauge"
-              d="M 9 111 A 102 102 0 0 1 213 111"
-              pathLength="100"
-            />
-          </defs>
-          <use href="#gauge" stroke="#ffffff24" />
-          <use
-            href="#gauge"
-            className="allowance"
-            strokeDasharray={remaining + " 100"}
-          />
-          <use href="#gauge" stroke="#0b232b" strokeDasharray=".35 1.65" />
-          {m.remaining != null && (
-            <circle
-              className="gauge-point"
-              cx="9"
-              cy="111"
-              r="4.4"
-              style={{ transform: "rotate(" + remaining * 1.8 + "deg)" }}
-            />
-          )}
-        </svg>
         <b>{fmt(m.remaining, "%", 1)}</b>
+        <div className="allowance" aria-hidden="true">
+          <i style={{ width: remaining + "%" }} />
+        </div>
       </div>
       <small>
         {m.remaining == null
@@ -305,7 +291,7 @@ function Websites({ span }: { span: string }) {
           <div className="row item monitor" key={s.id}>
             <div className="site">
               <strong>
-                <Globe2 size={16} />
+                <Globe2 size={19} />
                 {s.name}
               </strong>
               <small>{s.url}</small>
@@ -376,7 +362,7 @@ function Websites({ span }: { span: string }) {
     </section>
   );
 }
-export default function Dashboard() {
+export default function Dashboard({ paused }: { paused: boolean }) {
   const [span, select] = useState("5m");
   const {
     data: m,
@@ -389,11 +375,11 @@ export default function Dashboard() {
       <div className="command">
         <div className="command-copy">
           <div className="eyebrow">
-            Commerce API {m && <Health ok={m.healthy} />}
+            Dashboard {m && <Health ok={m.healthy} />}
           </div>
           <div className="row title">
             <h2>
-              Mission <em>Control</em>
+              Commerce <em>API</em>
             </h2>
           </div>
           {m && (
@@ -449,18 +435,18 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
-        {m && <ServiceOrbit m={m} />}
       </div>
       {action.error && <Wait error={action.error} />}
       {!m ? (
         <Wait error={error} />
       ) : (
         <>
-          <Metrics m={m} />
           <div className="visuals">
-            <Chart span={span} slo={m.slo} />
-            <Allowance m={m} />
+            <ServiceOrbit m={m} />
+            <Chart span={span} slo={m.slo} paused={paused} />
           </div>
+          <Metrics m={m} />
+          <Allowance m={m} />
         </>
       )}
       <OpenIncidents />

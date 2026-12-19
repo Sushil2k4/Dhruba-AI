@@ -15,6 +15,9 @@ export default function Sky({ paused }: { paused: boolean }) {
       el.closest("main")!.querySelectorAll<HTMLElement>("[data-scene]"),
     );
     const media = matchMedia("(prefers-reduced-motion: reduce)");
+    const controls = pages.map((page) =>
+      page.querySelector<HTMLElement>("[data-reading]"),
+    );
     let gpu: ReturnType<typeof createField> | undefined;
     let id = 0,
       visible = true,
@@ -25,6 +28,7 @@ export default function Sky({ paused }: { paused: boolean }) {
       aimY = 0,
       x = 0,
       y = 0,
+      reading = -1,
       chapter = 0,
       target = 0,
       dpr = 1,
@@ -34,7 +38,7 @@ export default function Sky({ paused }: { paused: boolean }) {
       if (!visible || document.hidden || disposed || !gpu) return;
       const dt = Math.min((now - previous) * 0.001, 0.06);
       if (!hold.current) id = requestAnimationFrame(step);
-      if (!dirty && (hold.current || now - previous < (mobile ? 31 : 15)))
+      if (!dirty && (hold.current || now - previous < (mobile ? 32 : 20)))
         return;
       const ease = 1 - Math.exp(-dt * 6);
       if (!hold.current) {
@@ -45,7 +49,13 @@ export default function Sky({ paused }: { paused: boolean }) {
       } else chapter = target;
       previous = now;
       dirty = false;
-      gpu.draw(t, chapter, x, y, dpr, mobile);
+      const model = controls[Math.round(chapter)];
+      const next = Number(model?.dataset.reading ?? -1);
+      reading =
+        reading < 0 || next < 0 || hold.current
+          ? next
+          : reading + (next - reading) * ease;
+      gpu.draw(t, chapter, x, y, mobile, reading);
       el.classList.add("painted");
     };
     function wake() {
@@ -91,9 +101,9 @@ export default function Sky({ paused }: { paused: boolean }) {
         const { createField } = await import("./observatory/field");
         if (disposed || media.matches) return;
         const gl = el.getContext("webgl2", {
-          alpha: false,
+          alpha: true,
           antialias: true,
-          depth: false,
+          depth: true,
           powerPreference: "low-power",
         });
         if (gl) {
@@ -114,6 +124,13 @@ export default function Sky({ paused }: { paused: boolean }) {
         el.classList.remove("painted");
       } else void init();
     };
+    const changes = new MutationObserver(wake);
+    for (const page of pages)
+      changes.observe(page, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["data-reading"],
+      });
     const observer = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
       wake();
@@ -131,6 +148,7 @@ export default function Sky({ paused }: { paused: boolean }) {
     return () => {
       disposed = true;
       cancelAnimationFrame(id);
+      changes.disconnect();
       observer.disconnect();
       window.removeEventListener("pointermove", aim);
       window.removeEventListener("scroll", update);
@@ -148,6 +166,7 @@ export default function Sky({ paused }: { paused: boolean }) {
   }, [paused]);
   return (
     <div className="night" aria-hidden="true">
+      <img src="/polar.svg" alt="" />
       <canvas ref={canvas} />
     </div>
   );

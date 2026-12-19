@@ -167,8 +167,16 @@ function Evidence({ id }: { id: number }) {
                       l.error || Number(l.status) >= 500 ? "failure" : ""
                     }
                   >
-                    {date(Number(l.timestamp))} {l.route} {l.status || l.detail}{" "}
-                    {l.duration_ms ?? l.duration} ms {l.error}
+                    <time>{date(Number(l.timestamp))}</time>
+                    <span>{l.route}</span>
+                    <b>{l.status || l.detail}</b>
+                    <span>{l.duration_ms ?? l.duration} ms</span>
+                    {l.error && (
+                      <details>
+                        <summary>Failure details</summary>
+                        {l.error}
+                      </details>
+                    )}
                   </div>
                 ))
               : "No logs available at detection."}
@@ -226,7 +234,7 @@ function Evidence({ id }: { id: number }) {
             <small>Saved analysis · {i.model}</small>
             <div className="insights">
               {Object.entries(i.analysis).map(([label, content]) => (
-                <div key={label}>
+                <article key={label}>
                   <h4>{label.replaceAll("_", " ")}</h4>
                   {typeof content === "string" ? (
                     <p>{content}</p>
@@ -237,7 +245,7 @@ function Evidence({ id }: { id: number }) {
                       ))}
                     </ul>
                   )}
-                </div>
+                </article>
               ))}
             </div>
           </>
@@ -296,7 +304,7 @@ function History({
     <>
       <div className="history-head">
         <div>
-          <div className="eyebrow">Investigation center</div>
+          <div className="eyebrow">Investigation</div>
           <div className="row title">
             <h2>Incidents</h2>
             <Link className="btn" to="/lab">
@@ -304,6 +312,23 @@ function History({
               Reliability Lab
             </Link>
           </div>
+          {data && (
+            <div className="counts">
+              <span>
+                <b>
+                  {data.filter((i) => !i.resolved_at && !i.archived).length}
+                </b>
+                Open
+              </span>
+              <span>
+                <b>{data.filter((i) => i.resolved_at && !i.archived).length}</b>
+                Resolved
+              </span>
+              <span>
+                <b>{data.filter((i) => i.archived).length}</b>Archived
+              </span>
+            </div>
+          )}
         </div>
         {data && <IncidentTrace records={data} />}
       </div>

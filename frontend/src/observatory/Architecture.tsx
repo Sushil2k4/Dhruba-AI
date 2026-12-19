@@ -74,9 +74,10 @@ export default function Architecture() {
   return (
     <>
       <div className="intro">
-        <div className="kicker">System architecture</div>
+        <div className="kicker">01 / Architecture</div>
         <h2>
-          Follow the <em>signal.</em>
+          Follow the
+          <br /> <em>signal.</em>
         </h2>
         <p>
           Explore how a request becomes evidence. Select any component to trace
@@ -108,7 +109,7 @@ export default function Architecture() {
               x2={nodes[b][0]}
               y1={nodes[a][1]}
               y2={nodes[b][1]}
-              stroke={index === a || index === b ? "#96ffdf" : "#529096"}
+              stroke={index === a || index === b ? "#ff7449" : "#7a9896"}
               strokeWidth="1.4"
               vectorEffect="non-scaling-stroke"
               strokeDasharray={b === 6 ? "4 4" : undefined}
@@ -142,7 +143,7 @@ export default function Architecture() {
           >
             <svg viewBox="0 0 120 88" aria-hidden="true">
               <path d="M4 48L60 20L116 48V58L60 86L4 58Z" fill="#061c22" />
-              <path d="M4 42L60 14L116 42V51L60 79L4 51Z" fill="#0c3137" />
+              <path d="M4 42L60 14L116 42V51L60 79L4 51Z" fill="#294047" />
               <path d="M4 40L60 68L116 40M60 68V78" fill="none" />
               <path className="face" d="M4 30L60 2L116 30V39L60 67L4 39Z" />
               <path d="M4 30L60 58L116 30M60 58V67" fill="none" />

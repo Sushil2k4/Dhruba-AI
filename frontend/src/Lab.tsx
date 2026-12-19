@@ -200,12 +200,11 @@ export default function Lab() {
     });
   return (
     <div className="wrap page lab">
-      <div className="eyebrow">Commerce API</div>
+      <div className="eyebrow">Commerce API · local simulation</div>
       <div className="row title">
         <h2>
           Reliability <em>Lab</em>
         </h2>
-        <span className="tag">Local simulation</span>
       </div>
       <p>
         Introduce one fault at a time. Only the local demo service receives test
@@ -215,7 +214,7 @@ export default function Lab() {
         <Wait error={error} />
       ) : (
         <>
-          <div className="lab-grid">
+          <div className="lab-grid" data-mode={f.mode}>
             <div
               className={"panel scenario-panel" + (active ? " running" : "")}
             >

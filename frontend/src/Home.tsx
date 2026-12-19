@@ -20,14 +20,13 @@ const chapters = [
   "Incident response",
   "Dashboard launch",
 ];
-function jump(index: number) {
-  document
-    .getElementById("scene-" + index)
-    ?.scrollIntoView({
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+function jump(index: number, paused: boolean) {
+  document.getElementById("scene-" + index)?.scrollIntoView({
+    behavior:
+      paused || matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "instant"
         : "smooth",
-    });
+  });
 }
 function Actions() {
   return (
@@ -57,8 +56,13 @@ function Scene({ index, children }: { index: number; children: ReactNode }) {
     </section>
   );
 }
-export default function Home() {
-  const [paused, pause] = useState(false);
+export default function Home({
+  paused,
+  pause,
+}: {
+  paused: boolean;
+  pause: (value: boolean) => void;
+}) {
   const [current, set] = useState(0);
   useEffect(() => {
     const spy = new IntersectionObserver(
@@ -77,26 +81,48 @@ export default function Home() {
       <Sky paused={paused} />
       <section data-scene="0" id="scene-0" className="hero scene">
         <div className="wrap">
-          <div className="kicker">AI-assisted observability</div>
+          <div className="kicker">
+            <i /> AI-assisted service reliability
+          </div>
           <h1>
             <span>
-              <span>Constant</span>
-            </span>{" "}
-            <span>
               <span>
-                Amidst <em>Chaos.</em>
+                Dhruba <em>AI</em>
               </span>
             </span>
           </h1>
+          <div className="motto">Constant Amidst Chaos.</div>
           <p>
-            Monitor service health, track error budgets and investigate
-            incidents with AI. Test recovery in a live reliability lab.
+            Track service health, trace failures to their source and verify
+            recovery with live telemetry.
           </p>
           <Actions />
         </div>
+        <svg className="sight" viewBox="-200 -200 400 400" aria-hidden="true">
+          <defs>
+            <linearGradient id="horizon">
+              <stop stopColor="#c2dad7" stopOpacity=".15" />
+              <stop offset=".6" stopColor="#b7cfca" />
+              <stop offset="1" stopColor="#ff8a48" stopOpacity=".35" />
+            </linearGradient>
+          </defs>
+          <g stroke="url(#horizon)" fill="none" strokeWidth=".42">
+            <circle r="167" strokeDasharray=".7 4.55" strokeWidth="2.9" />
+            <path d="M-170 0A170 170 0 0 1 0-170M0 170A170 170 0 0 0 170 0" />
+            <ellipse rx="214" ry="74" transform="rotate(-28)" />
+          </g>
+          {Array.from({ length: 12 }, (_, n) => (
+            <path
+              key={n}
+              d="M0 -165V-173"
+              stroke="#fce7c6"
+              strokeWidth=".6"
+              transform={"rotate(" + n * 30 + ")"}
+            />
+          ))}
+        </svg>
         <div className="star-label" aria-hidden="true">
-          <i />
-          Polaris<span>α UMi</span>
+          <i />α UMi<span>Polaris</span>
         </div>
       </section>
       <Scene index={1}>
@@ -110,11 +136,11 @@ export default function Home() {
       </Scene>
       <Scene index={4}>
         <div className="launch">
-          <div className="kicker">Operations</div>
+          <div className="kicker">04 / Operations</div>
           <h2>
-            From orbit to
+            See the system
             <br />
-            <em>operations.</em>
+            <em>in motion.</em>
           </h2>
           <p>
             See what your services are doing right now. Open the dashboard for
@@ -127,7 +153,7 @@ export default function Home() {
         <div className="wrap row">
           <button
             className="next"
-            onClick={() => jump((current + 1) % chapters.length)}
+            onClick={() => jump((current + 1) % chapters.length, paused)}
           >
             {current === 4 ? <ArrowUp /> : <ArrowDown />}
             {current === 0
@@ -137,6 +163,7 @@ export default function Home() {
                 : "Next scene"}
           </button>
           <div className="chapters">
+            <span className="scene-name">{chapters[current]}</span>
             <span>0{current + 1}</span>
             <div className="segments">
               {chapters.map((name, i) => (
@@ -144,7 +171,7 @@ export default function Home() {
                   key={name}
                   aria-label={"Go to " + name}
                   title={name}
-                  onClick={() => jump(i)}
+                  onClick={() => jump(i, paused)}
                   aria-current={current === i ? "step" : undefined}
                 />
               ))}

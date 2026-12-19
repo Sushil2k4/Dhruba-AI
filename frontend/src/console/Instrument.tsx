@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRightLeft } from "lucide-react";
 import { clock, fmt, type Stats } from "../api";
-import type { createTelemetry, Condition, Telemetry } from "./telemetry";
+import type { createField } from "../observatory/field";
+import Twin from "./Twin";
+export type Condition = "steady" | "fault" | "verify" | "unknown";
 
 // Draw only when visible. With reduced motion, redraw once per state change.
-function Field({ lab, state }: { lab: boolean; state: Telemetry }) {
+function Field({ state }: { state: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const live = useRef(state);
   useEffect(() => {
@@ -22,7 +24,7 @@ function Field({ lab, state }: { lab: boolean; state: Telemetry }) {
       previous = 0,
       t = 0,
       dpr = 1;
-    let gpu: ReturnType<typeof createTelemetry> | undefined;
+    let gpu: ReturnType<typeof createField> | undefined;
     let aimX = 0,
       aimY = 0,
       x = 0,
@@ -39,7 +41,7 @@ function Field({ lab, state }: { lab: boolean; state: Telemetry }) {
       t += dt;
       x += (aimX - x) * dt * 5;
       y += (aimY - y) * dt * 5;
-      gpu.draw(t, dt, x, y, dpr, live.current);
+      gpu.draw(t, 0, x, y, false, live.current);
       canvas.classList.add("ready");
     }
     function wake() {
@@ -71,16 +73,16 @@ function Field({ lab, state }: { lab: boolean; state: Telemetry }) {
     }
     async function init() {
       try {
-        const { createTelemetry } = await import("./telemetry");
+        const { createField } = await import("../observatory/field");
         if (!running) return;
         const gl = canvas.getContext("webgl2", {
           alpha: true,
           antialias: true,
-          depth: false,
+          depth: true,
           powerPreference: "low-power",
         });
         if (!gl) return;
-        gpu = createTelemetry(gl, lab);
+        gpu = createField(gl, true);
         size();
       } catch (e) {
         console.warn("Using the static service view.", e);
@@ -121,40 +123,20 @@ function Field({ lab, state }: { lab: boolean; state: Telemetry }) {
       document.removeEventListener("visibilitychange", wake);
       gpu?.dispose();
     };
-  }, [lab]);
+  }, []);
   return (
     <>
       <canvas aria-hidden="true" ref={ref} />
-      <svg
-        className="wireframe"
-        viewBox="0 0 600 250"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        {lab && (
-          <path
-            d="M96 140 Q190 54 300 112 Q410 54 504 140"
-            strokeDasharray="5 4"
+      <svg aria-hidden="true" viewBox="0 0 300 300" className="wireframe">
+        {Array.from({ length: 45 }, (_, k) => (
+          <ellipse
+            key={k}
+            cx="150"
+            cy="150"
+            rx="128"
+            ry="91"
+            transform={"rotate(" + 4 * k + " 150 150)"}
           />
-        )}
-        {(lab ? [-1, 0, 1] : [0]).map((n) => (
-          <g
-            key={n}
-            transform={`translate(${300 + 204 * n} ${n ? 140 : lab ? 112 : 125}) scale(${n ? 0.4 : lab ? 0.8 : 1})`}
-          >
-            <circle r="70" />
-            {[0, 30, 60, 90, 120, 150].map((a) => (
-              <ellipse
-                key={a}
-                transform={"rotate(" + a + ")"}
-                rx="70"
-                ry="42"
-              />
-            ))}
-            <ellipse rx="148" ry="27" transform="rotate(-18)" />
-            <ellipse rx="120" ry="37" transform="rotate(12)" />
-            <image href="/star.svg" x="-18" y="-18" width="36" height="36" />
-          </g>
         ))}
       </svg>
     </>
@@ -177,10 +159,27 @@ export function ServiceOrbit({ m }: { m: Stats }) {
         : "steady";
   return (
     <div className={"instrument orbit-view " + condition}>
-      <Field
-        lab={false}
-        state={{ condition, focus: 0, flow: !!m.rps, success: m.success }}
-      />
+      <Field state={m.success == null ? -1 : m.success / 100} />
+      <svg aria-hidden="true" viewBox="0 0 300 300" className="calibration">
+        <circle
+          cx="150"
+          cy="150"
+          r="142"
+          strokeDasharray="1 3"
+          strokeWidth="6"
+          opacity=".36"
+        />
+        {m.success != null && (
+          <circle
+            transform="rotate(-90 150 150)"
+            cx="150"
+            cy="150"
+            r="149"
+            pathLength="100"
+            strokeDasharray={m.success + " 100"}
+          />
+        )}
+      </svg>
       <button
         className="read-orbit"
         title="Cycle service measures"
@@ -229,21 +228,23 @@ export function Chamber({
     ],
   ];
   return (
-    <div className={"instrument chamber " + condition}>
-      <Field lab state={{ condition, focus, flow: !!m?.rps, mode }} />
-      {nodes.map(([name, value], i) => (
-        <button
-          key={name}
-          className={"target pos" + i}
-          aria-pressed={focus === i - 1}
-          onClick={() => select(i - 1)}
-          onFocus={() => select(i - 1)}
-          onMouseEnter={() => select(i - 1)}
-        >
-          <span>{name}</span>
-          <small>{value}</small>
-        </button>
-      ))}
+    <div className="model">
+      <div className={"instrument chamber " + condition}>
+        <Twin focus={focus} flow={!!m?.rps} mode={mode} />
+        {nodes.map(([name, value], i) => (
+          <button
+            key={name}
+            className={"target pos" + i}
+            aria-pressed={focus === i - 1}
+            onClick={() => select(i - 1)}
+            onFocus={() => select(i - 1)}
+            onMouseEnter={() => select(i - 1)}
+          >
+            <span>{name}</span>
+            <small>{value}</small>
+          </button>
+        ))}
+      </div>
       <div className="focused-data" aria-live="polite" key={focus}>
         {nodes[focus + 1][2]}
       </div>

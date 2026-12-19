@@ -1,185 +1,151 @@
-// The star sits at the camera's pivot. Perspective applies to the filaments,
-// orbital tracks and motes around it. All geometry is generated on the GPU.
-const uniforms = `
-uniform vec2 viewport, pivot, look;
-uniform float scale, time, chapter, density;
-const float tau=6.28318530718;
-float gate(float a,float b){ return smoothstep(a,b,chapter); }
-float stage(float x){return 1.-smoothstep(0.,1.,abs(chapter-x));}
-float hash(float n){
-  vec3 p=fract(vec3(n,n+11.3,n+4.2)*vec3(.1031,.11369,.13787));
-  p+=dot(p,p.yzx+19.19);
-  return fract((p.x+p.y)*p.z);
-}
-mat2 spin(float a){float s=sin(a),c=cos(a);return mat2(c,s,-s,c);}
-`;
-
-const screen = `#version 300 es
-void main(){
-  vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
-  gl_Position=vec4(p,0.,1.);
-}`;
-const light = `#version 300 es
-precision highp float;
-precision highp int;
-${uniforms}
-out vec4 color;
-float beam(vec2 p,float len,float width){
-  return exp(-p.x/len-p.y/(width/(1.+95.*p.x)+.00032));
-}
-void main(){
-  vec2 p=(gl_FragCoord.xy-pivot)/scale;
-  float d=length(p);
-  vec2 a=abs(p);
-  float power=1.-.94*stage(1.)-.5*stage(2.)-.3*stage(3.);
-  vec3 gas=mix(vec3(.018,.38,.36),vec3(.53,.13,.045),stage(2.));
-  vec3 c=vec3(.009,.037,.049)+gas*(.17*exp(-3.1*d)+.29*exp(-10.*d));
-  vec2 q=spin(-.44)*p;
-  c+=gas*.055*exp(-abs(q.y-.045*sin(q.x*6.))*6.);
-  c+=vec3(.02,.11,.135)*exp(-length(p-vec2(.25,.45))*4.);
-  // Analytic bloom: broad atmospheric halo and narrow diffraction spikes.
-  vec3 hot=vec3(.65,.99,.91);
-  vec2 b=abs(spin(.785398)*p);
-  float flare=beam(a.yx,.11,.0065)+beam(a,.057,.006);
-  flare+=.29*(beam(b,.03,.003)+beam(b.yx,.03,.003));
-  flare+=.20*beam(a,.25,.0013);
-  float radiance=exp(-17.*d)*.55+exp(-44.*d)*.72+1.2*exp(-135.*d);
-  c+=power*(radiance*hot+flare*vec3(.9,1.,.94));
-  c+=power*vec3(.95,1.,.92)*smoothstep(.0,1.,1.2-pow(a.x*740.,.65)*pow(a.y*600.,.55)-a.y*6.-a.x*13.);
-  float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
-  color=vec4(c+(grain-.5)*.016,1.);
-}`;
+// A single indexed surface folds from four compass vanes to a bundle of
+// signal paths, a calibrated ring, and a seismogram. u travels along a vane,
+// v goes across its crease. All forms share the same material coordinates.
 const vertex = `#version 300 es
 precision highp float;
 precision highp int;
-${uniforms}
+uniform vec2 viewport,pivot,look;
+uniform float scale,time,chapter,reading;
 uniform int kind;
-uniform float segments;
-out vec3 tint;
-out float softness;
-vec3 cool=vec3(.12,1.,.79);
-vec3 ice=vec3(.78,1.,.95);
-vec3 copper=vec3(1.,.66,.31);
-vec3 film(float t, vec3 seed, float arm, float noise){
-  // Bent sheets wrap around a tilted equatorial plane. Depth offsets split
-  // the sheet into a fan near its outer edge.
-  float band=seed.x-.5;
-  float drift=time*.09+seed.y*2.;
-  float r=.014+pow(t,1.16)*1.13;
-  float twist=1.52*exp(-3.7*t)+.07*sin(t*8.+drift)+.12*sin(seed.z*6.+drift)*t;
-  float phase=arm*tau*.5+.13+twist + band*(.35+.36*t)+noise*.27;
-  vec3 p=vec3(r*cos(phase), r*sin(phase),0.);
-  p.z=(seed.y-.5)*(.042+.22*t)+sin(t*10.+time*.2+band*5.)*.047+noise*.26;
-  p.yz=spin(.98)*p.yz;
-  p.xy=spin(.40)*p.xy;
-  return p;
+uniform bool dial;
+out vec3 world;
+out vec2 uv;
+out float light;
+flat out float wing;
+const float tau=6.2831853;
+mat2 turn(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+float rand(float v){return fract(sin(v*35.347)*1354.751);}
+vec3 vane(float u,float v,float k){
+ float s=1.-u, crease=abs(v), a=k*tau*.25;
+ float w=.32*s*s*(1.+.23*sin(4.*u+.5*time+k)*sin(3.14*u));
+ vec3 p=vec3(u+crease*w,v*w,
+      .19*s*(1.-crease)*cos(u*3.+.4*sin(time*.71))-.09*s*crease);
+ p.yz=turn(u*1.9+.45*sin(time*.43+k*.8+3.*u)*sin(u*3.14))*p.yz;
+ p.y+=s*u*.34*cos(3.*u+time*.32);
+ p.z+=s*u*.3*sin(4.*u+time*.64+k);
+ p.xy=turn(a+.26+.12*sin(time*.29))*p.xy;
+ return p;
+}
+vec3 signal(float u,float v,float k){
+ float x=3.9*(u-.5),a=1.25*k+v*1.4+time*.36;
+ return vec3(x,.26*sin(2.*x+a)+.4*(k-1.5)+x*.23,.54*cos(a+2.*x));
+}
+vec3 compass(float u,float v,float k){
+ float a=(u*.25+k*.25)*tau+.16*sin(.42*time);
+ float phase=3.*a-time*.43;
+ float r=.71+.19*v*cos(phase)+.066*sin(phase*2.+v*2.);
+ return vec3(r*cos(a),r*sin(a),.26*v*sin(phase)+.1*sin(phase*2.));
+}
+vec3 trace(float u,float v,float k){
+ float x=(u-.5)*3.6;
+ float y=sin(x*11.+time+k*.24+v*.7)*exp(-x*x*3.);
+ return vec3(x, .105*v+.063*(k-1.5)+y*(.1+.5*reading),.3*sin(3.*x+v+time*.34));
 }
 void main(){
-  float id=float(gl_InstanceID);
-  float v=float(gl_VertexID);
-  float t=v/segments;
-  float alpha=1.,size=1.;
-  vec3 p;
-  float split=stage(1.);
-  float fault=stage(2.);
-  float detect=stage(3.);
-  float settle=gate(3.,4.);
-  softness=.2;
-  if(kind==0){
-    // Distant stars occupy a much larger volume than the telemetry.
-    vec3 seed=vec3(hash(v+11.),hash(v+336.),hash(v+820.));
-    p=vec3((seed.x-.5)*4.,(seed.y-.5)*2.,(seed.z-.5)*1.45);
-    p.xy=spin(.04*chapter+.002*time)*p.xy;
-    alpha=(.18+1.04*pow(hash(v+7.),3.))*(.8+.2*sin(v+time));
-    size=1.12+pow(seed.z,9.)*3.6;
-    tint=mix(ice,copper,step(.87,hash(v+98.)));
-    if(seed.z>.992){size*=3.;softness=.92;}
-  } else if(kind==1||kind==2){
-    bool dust=kind==2;
-    float strand=dust?v+719.:id;
-    vec3 seed=vec3(hash(strand+51.),hash(strand+751.),hash(strand+280.));
-    float arm=mod(strand,2.);
-    float cloud=dust?(hash(v+143.)-.5)*(.2+pow(seed.y,3.)*2.):0.;
-    if(dust) t=fract(hash(v+15.)-time*(.024+.071*hash(v+93.)));
-    // A concentrated inner stream and two warmer tracers run through the diffuse fan.
-    float lane=hash(strand+31.);
-    vec3 filament=seed;
-    if(lane<.43){
-      filament=mix(vec3(.75,.46,.50),seed,.09);
-      if(lane<.11)filament=mix(vec3(.3,.84,.75),seed,.045);
-      cloud*=.14;
-    }
-    p=film(t,filament,arm,cloud);
-    float s=arm>.5?-1.:1.;
-    // Scroll releases the streams into distinct channels then disturbs one channel.
-    float rail=floor(seed.x*5.)-2.;
-    vec3 bus=vec3(s*t,(rail*.09+.007*(seed.z-.5))+.21*s*t,.16*rail);
-    p=mix(p,bus,split);
-    float hot=step(.5,seed.y);
-    float shock=sin(32.*t-time*1.4+seed.x*5.)*sin(t*7.+seed.z);
-    p.y+=hot*(fault*.16+detect*.035)*shock;
-    p.z+=fault*.27*(seed.z-.5);
-    p.xy=spin(.25*fault-.55*detect+.1*settle)*p.xy;
-    vec3 base=mix(vec3(.07,.46,.64),cool,seed.x);
-    tint=mix(base,ice,smoothstep(.68,1.,seed.y));
-    if(lane<.43)tint=mix(cool,ice,seed.z*.52);
-    if(lane<.11||seed.z>.969)tint=copper;
-    tint=mix(tint,vec3(1.,.235,.066),hot*(fault+detect));
-    float packet=pow(max(0.,cos(t*19.+time*(1.+seed.y)+seed.z*15.)),12.);
-    alpha=(.028+.11*seed.y*seed.y+.13*packet)*(1.-smoothstep(.52,1.,t))*smoothstep(.0,.125,t);
-    if(dust){
-      size=1.27+5.4*pow(hash(v+232.),7.);
-      alpha=(.45+packet*1.25)*(.52+seed.x)*(1.-smoothstep(.67,1.,t))*smoothstep(.01,.11,t);
-      softness=.64;
-      if(seed.x>.993){size*=4.;softness=.97;}
-    }
-    alpha*=1.-.79*split;
-  }else{
-    // Paths and their moving beacons use exactly the same inclination and radius.
-    bool beacon=kind==4;
-    float n=beacon?v:id;
-    if(beacon)t=fract(.075*time/(n+1.)+hash(n+27.));
-    float r=.145+.046*n;
-    float angle=t*tau;
-    p=vec3(r*cos(angle),r*sin(angle),0.);
-    p.yz=spin(.54+.98*hash(n+13.)+detect*.24)*p.yz;
-    p.xy=spin(.32+.32*n+time*.009)*p.xy;
-    tint=n==3.||n==6.?copper:ice;
-    alpha=(beacon?1.15:.10+.15*hash(n+54.))*(1.-split);
-    if(!beacon&&mod(n,3.)==1.)alpha*=smoothstep(.28,.45,fract(t*170.));
-    size=5.+hash(n+145.)*7.;
-    softness=.65;
-  }
-  p.xz=spin(look.x*.16+split*.16+detect*.55)*p.xz;
-  p.yz=spin(look.y*.18+fault*.4-.18*settle)*p.yz;
-  float zoom=1.+gate(.0,.55)*.45-.60*gate(.65,1.2)+fault*.26+.21*settle;
-  float perspective=2.35/(2.35-p.z);
-  vec2 pixel=pivot+p.xy*scale*perspective*zoom;
-  vec2 uv=pixel/viewport;
-  float shade=pivot.x>viewport.x*.6? smoothstep(.22,.64,uv.x):1.-smoothstep(.40,.70,uv.y);
-  tint*=alpha*(.10+.90*shade)*(.81+.35*p.z);
-  gl_PointSize=max(1.,size*density*perspective);
-  gl_Position=vec4(uv*2.-1.,-.25*p.z,1.);
-}`;
+ float k=float(gl_InstanceID);
+ float n=float(gl_VertexID);
+ float u=float(gl_VertexID/49)/112.,v=float(gl_VertexID%49)/24.-1.;
+ wing=k;
+ light=1.;
+ vec3 p;
+ float split=smoothstep(.0,1.,chapter);
+ float ring=smoothstep(1.,2.,chapter);
+ float wave=smoothstep(2.,3.,chapter);
+ float close=smoothstep(3.,4.,chapter);
+ if(kind==0){
+   if(dial) p=compass(u,v,k);
+   else {
+    p=vane(u,v,k);
+    if(chapter>0.) p=mix(p,signal(u,v,k),split);
+    if(chapter>1.) p=mix(p,compass(u,v,k),ring);
+    if(chapter>2.) p=mix(p,trace(u,v,k),wave);
+    if(chapter>3.) p=mix(p,vane(u,v,k),close);
+   }
+ }else{
+   // Orbital ellipses and their moving packet heads share a coordinate frame.
+   u=kind==1?floor(n*.5)/639.:0.;
+   float loop=mod(k,5.);
+   float a=tau*(u+.017*time*(1.+.28*loop)+.1*loop);
+   float r=(dial?.96:.86)+.084*loop;
+   if(kind==1)r+=(mod(n,2.)-.5)*(1.0+.095*loop)/scale;
+   p=vec3(cos(a)*r,sin(a)*r,0.);
+   p.yz=turn(.24+loop*.285)*p.yz;
+   p.xy=turn(loop*.8+chapter*.37)*p.xy;
+   light=(.24+.73*pow(1.-u,25.))*(1.-.14*loop);
+   if(kind==2)light=.9;
+   if(kind==3){
+     float h=rand(n+1.);
+     p=vec3(rand(n+4.)*5.-2.5,rand(n+9.)*3.-1.5,h*2.-1.);
+     p.xy=turn(.008*time)*p.xy;
+     light=.45*h*h;
+   }
+ }
+ uv=vec2(u,v);
+ float swing=sin(chapter*3.14159);
+ p.xz=turn((dial?.1:.21)+look.x*.32+.15*sin(.35*time)+swing*.9)*p.xz;
+ p.yz=turn((dial?-.16:.07)-look.y*.28+.13*cos(.5*time)+swing*.6)*p.yz;
+ p.xy=turn(-.30*chapter+.90*wave-.90*close)*p.xy;
+ world=p;
+ float perspective=1.-.26*p.z;
+ vec2 pos=pivot*2.-1.;
+ gl_Position=vec4(pos*perspective+2.*p.xy*scale/viewport,-.28*p.z,perspective);
+ gl_PointSize=kind==3?1.+light*4.:6.;
+}
+`;
 const fragment = `#version 300 es
 precision highp float;
 precision highp int;
+uniform float time,chapter,reading;
 uniform int kind;
-in vec3 tint;
-in float softness;
+uniform bool dial;
+in vec3 world;
+in vec2 uv;
+in float light;
+flat in float wing;
 out vec4 color;
+float sq(float x){return x*x;}
+float ridge(float x,float center,float width){return exp(-sq((x-center)/width));}
+float grain(vec2 xy){
+ return fract(52.982*fract(dot(xy,vec2(.06711,.005837))))-.5;
+}
 void main(){
-  float value=1.;
-  if(kind==0||kind==2||kind==4){
-    vec2 p=2.*gl_PointCoord-1.;
-    float dd=dot(p,p);
-    value=exp(-dd*mix(2.,24.,softness))+.24*exp(-dd*3.);
-    if(softness>.9)value=.21*exp(-dd*3.);
-    if(kind==4)value+=1.4*exp(-dd*60.);
-  }
-  color=vec4(tint*value,1.);
-}`;
-
+ vec3 copper=vec3(1.,.285,.085);
+ if(kind!=0){
+   vec3 c=wing==1.||wing==4.?copper:vec3(.77,.87,.87);
+   float mask=kind==1?1.:smoothstep(0.,.48,.5-distance(gl_PointCoord,vec2(.5)));
+   color=vec4(c*1.26,mask*light*(dial?.32:1.-.84*sin(chapter*.7854)));
+   return;
+ }
+ float u=uv.x,v=uv.y;
+ float ring=dial?1.:max(0.,1.-abs(chapter-2.));
+ vec3 N=normalize(cross(dFdx(world),dFdy(world)));
+ vec3 R=reflect(normalize(world-vec3(0.,0.,3.84)),N);
+ // Two broad strip lights, one narrow horizon and a warm reflector.
+ float h=R.y-.21*R.x;
+ float strip=ridge(h,.4,.31)+.67*ridge(h,-.82,.19);
+ float edge=pow(1.-abs(N.z),2.);
+ float l=.178+.66*strip+.38*ridge(h,.6,.06)+.35*edge;
+ l*=.78+.22*cos(uv.y*2.+wing*.34+3.*u+time*.37);
+ float fiber=(v+.06*sin(u*6.+v*4.+wing))*55.;
+ float rate=fwidth(fiber);
+ float ribs=cos(fiber*3.14159)*(.2+.11*sin(fiber*.37))*(1.-smoothstep(.48,1.98,rate));
+ float sheen=grain(gl_FragCoord.xy)*.085;
+ vec3 base=mix(vec3(.013,.052,.062),vec3(.50,.70,.71),smoothstep(.09,.56,l));
+ vec3 c=mix(base,vec3(1.,.98,.905),smoothstep(.48,.96,l))*(1.+ribs+sheen);
+ float band=1.-smoothstep(.045,.056,abs(v+.68));
+ float rim=1.-smoothstep(.006,.018,1.-abs(v));
+ float crease=ridge(v,.0,.026);
+ float progress=fract(atan(world.x,world.y)/6.2831853+1.);
+ float loss=ring*step(reading,progress)*step(0.,reading);
+ float heat=max(loss,max(band,crease*.84)*(dial?.26:1.));
+ c=mix(c,copper*(.34+1.55*l+ribs),heat);
+ c+=rim*vec3(.78,.89,.86)*.84;
+ float pulse=fract(.45*time-u+wing*.23);
+ c+=vec3(1.,.7,.43)*ridge(pulse,.6,.09)*(band+crease+rim);
+ c*=1.-.42*abs(sin(chapter*1.5708));
+ color=vec4(c,1.);
+}
+`;
 export function compile(gl: WebGL2RenderingContext, vs: string, fs: string) {
   const program = gl.createProgram()!;
   for (const [kind, src] of [
@@ -212,69 +178,96 @@ export function compile(gl: WebGL2RenderingContext, vs: string, fs: string) {
     time: loc("time"),
     look: loc("look"),
     chapter: loc("chapter"),
-    density: loc("density"),
     kind: loc("kind"),
-    segments: loc("segments"),
   };
 }
 
-export function createField(gl: WebGL2RenderingContext) {
-  const backdrop = compile(gl, screen, light);
-  const stars = compile(gl, vertex, fragment);
+export function createField(gl: WebGL2RenderingContext, dial = false) {
+  const u = compile(gl, vertex, fragment);
+  const at = (name: string) => gl.getUniformLocation(u.program, name);
+  gl.useProgram(u.program);
+  const reading = at("reading");
+  gl.uniform1i(at("dial"), +dial);
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffer);
+  const indices: number[] = [];
+  for (let i = 0; i < 112; i++)
+    for (let j = 0; j < 48; j++) {
+      const a = i * 49 + j;
+      indices.push(a, a + 1, a + 49, a + 1, a + 50, a + 49);
+    }
+  gl.bufferData(
+    gl.ELEMENT_ARRAY_BUFFER,
+    new Uint16Array(indices),
+    gl.STATIC_DRAW,
+  );
   return {
     draw(
-      elapsed: number,
+      t: number,
       chapter: number,
       x: number,
       y: number,
-      dpr: number,
       mobile: boolean,
+      value: number,
     ) {
       const w = gl.drawingBufferWidth,
         h = gl.drawingBufferHeight;
-      const unit = mobile
-        ? Math.min(w * 1.02, h * 0.58)
-        : Math.min(h, w * 0.72);
-      const warp = Math.sin(Math.min(1, chapter) * Math.PI);
-      const originX = mobile ? 0.5 : 0.734 + warp * 0.06;
-      const originY = mobile ? 0.265 : 0.51;
       gl.viewport(0, 0, w, h);
-      for (const pass of [backdrop, stars]) {
-        gl.useProgram(pass.program);
-        gl.uniform2f(pass.viewport, w, h);
-        gl.uniform2f(pass.pivot, w * originX, h * originY);
-        gl.uniform2f(pass.look, x, y);
-        gl.uniform1f(pass.density, dpr);
-        gl.uniform1f(pass.scale, unit);
-        gl.uniform1f(pass.time, elapsed);
-        gl.uniform1f(pass.chapter, chapter);
-        if (pass === backdrop) {
-          gl.disable(gl.BLEND);
-          gl.drawArrays(gl.TRIANGLES, 0, 3);
-        } else {
-          gl.enable(gl.BLEND);
-          gl.blendFunc(gl.ONE, gl.ONE);
-          function batch(kind: number, length: number, count = 1) {
-            gl.uniform1i(stars.kind, kind);
-            gl.uniform1f(stars.segments, length - 1);
-            gl.drawArraysInstanced(
-              count === 1 ? gl.POINTS : gl.LINE_STRIP,
-              0,
-              length,
-              count,
-            );
-          }
-          batch(0, mobile ? 1600 : 5300);
-          batch(1, mobile ? 105 : 170, mobile ? 152 : 264);
-          batch(2, mobile ? 8400 : 24500);
-          batch(3, 641, 8);
-          batch(4, 8);
-        }
-      }
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniform2f(u.viewport, w, h);
+      const weight = (n: number) => Math.max(0, 1 - Math.abs(chapter - n));
+      const cx = mobile
+        ? 0.5
+        : 0.727 - 0.5 * weight(2) - 0.227 * weight(4) - 0.5 * weight(3);
+      const cy = mobile
+        ? 0.32 + 0.32 * weight(4)
+        : 0.51 + 0.18 * weight(4) - 0.23 * weight(3);
+      gl.uniform2f(u.pivot, dial ? 0.5 : cx, dial ? 0.5 : cy);
+      let radius = mobile
+        ? Math.min(w * 0.472, h * 0.235)
+        : Math.min(w * 0.25, h * 0.395);
+      if (dial) radius = Math.min(h * 0.5, w * 0.39);
+      else
+        radius *=
+          1 +
+          0.36 * Math.abs(Math.sin(chapter * Math.PI)) -
+          0.21 * weight(2) -
+          0.42 * weight(4) -
+          0.55 * weight(3);
+      gl.uniform1f(u.scale, radius);
+      gl.uniform1f(u.time, t);
+      gl.uniform1f(u.chapter, chapter);
+      gl.uniform2f(u.look, x, y);
+      gl.uniform1f(reading, value);
+      gl.enable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      gl.uniform1i(u.kind, 0);
+      gl.drawElementsInstanced(
+        gl.TRIANGLES,
+        indices.length,
+        gl.UNSIGNED_SHORT,
+        0,
+        4,
+      );
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(
+        gl.SRC_ALPHA,
+        gl.ONE,
+        gl.ONE,
+        gl.ONE_MINUS_SRC_ALPHA,
+      );
+      gl.depthMask(false);
+      gl.uniform1i(u.kind, 1);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 1280, 4);
+      gl.uniform1i(u.kind, 2);
+      gl.drawArraysInstanced(gl.POINTS, 0, 1, 4);
+      gl.uniform1i(u.kind, 3);
+      gl.drawArrays(gl.POINTS, 0, dial ? 240 : 960);
+      gl.depthMask(true);
     },
     dispose() {
-      gl.deleteProgram(backdrop.program);
-      gl.deleteProgram(stars.program);
+      gl.deleteBuffer(buffer);
+      gl.deleteProgram(u.program);
     },
   };
 }

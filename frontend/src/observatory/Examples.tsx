@@ -16,11 +16,11 @@ export function Budget() {
   return (
     <>
       <div className="intro">
-        <div className="kicker">Reliability fundamentals</div>
+        <div className="kicker">02 / Error budget</div>
         <h2>
-          How much failure
+          What can you
           <br />
-          can you <em>afford?</em>
+          <em>afford to lose?</em>
         </h2>
         <p>
           A 99.9% service level objective (SLO) allows 10 failures in 10,000
@@ -28,7 +28,10 @@ export function Budget() {
           compares.
         </p>
       </div>
-      <div className={"lesson" + (available < 0 ? " over" : "")}>
+      <div
+        data-reading={Math.max(0, available / 10)}
+        className={"lesson" + (available < 0 ? " over" : "")}
+      >
         <div className="annot">Illustrative model · 10,000 requests</div>
         <div className="row">
           <label htmlFor="failures">Failed requests</label>
@@ -124,11 +127,11 @@ export function Recovery() {
   return (
     <>
       <div className="intro">
-        <div className="kicker">Incident response</div>
+        <div className="kicker">03 / Incident response</div>
         <h2>
-          Detect the fault.
+          From breach
           <br />
-          <em>Verify recovery.</em>
+          <em>to recovery.</em>
         </h2>
         <p>
           Follow a simulated breach from the first warning to resolution. See
@@ -138,7 +141,10 @@ export function Recovery() {
           Try a fault in the lab <ArrowRight size={16} />
         </Link>
       </div>
-      <div className="lesson steps">
+      <div
+        data-reading={[0.65, 1, 0.52, 0.19, 0][index]}
+        className="lesson steps"
+      >
         <div className="annot">Illustrative incident timeline</div>
         {events.map(([Icon, name, text], i) => (
           <div className="milestone" key={name}>

@@ -45,10 +45,10 @@ function App() {
       "Dhruba AI · " + (home ? "Constant Amidst Chaos." : current[1]);
   }, [loc.pathname, incidentId, home, current]);
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={paused ? "always" : "user"}>
       <div
         className={home ? "experience" : "console"}
-        data-paused={!home && paused ? "" : undefined}
+        data-paused={paused ? "" : undefined}
       >
         {!home && <Ambience />}
         <a className="skip" href="#main">
@@ -57,16 +57,14 @@ function App() {
         <header>
           <div className="wrap bar">
             <Link to="/" className="brand">
-              <img width="40" src="/star.svg" alt="" />
-              <span>
-                Dhruba <span>AI</span>
-              </span>
+              <img width="36" src="/star.svg" alt="" />
+              <span>Dhruba AI</span>
             </Link>
             <nav aria-label="Main">
               {links.map(([path, label]) => (
                 <NavLink key={path} to={path}>
                   {label}
-                  {!home && path === loc.pathname && (
+                  {path === current[0] && (
                     <motion.span
                       className="route-marker"
                       aria-hidden="true"
@@ -91,7 +89,7 @@ function App() {
               </button>
             )}
             <a className="github" href={repo} target="_blank" rel="noreferrer">
-              <Github size={17} /> GitHub <ArrowUpRight size={15} />
+              <Github size={16} /> GitHub <ArrowUpRight size={15} />
             </a>
           </div>
         </header>
@@ -107,13 +105,13 @@ function App() {
                     </div>
                   }
                 >
-                  <Dashboard />
+                  <Dashboard paused={paused} />
                 </Suspense>
               }
             />
             <Route path="/incidents" element={<Incidents />} />
             <Route path="/lab" element={<Lab />} />
-            <Route path="*" element={<Home />} />
+            <Route path="*" element={<Home paused={paused} pause={pause} />} />
           </Routes>
         </main>
         <footer>
