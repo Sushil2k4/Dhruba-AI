@@ -8,6 +8,10 @@ Dhruba AI is a local reliability lab for a running FastAPI service. Introduce HT
 
 Prometheus supplies the measurements. Deterministic rules open and resolve incidents. Gemini can review the evidence on request. All monitoring and recovery features work without an API key.
 
+[**Watch the 48-second demo**](https://www.youtube.com/watch?v=FEtxxHqfa9M)
+
+This recording shows Dhruba AI detecting a controlled HTTP fault in the local lab. It ends before recovery is confirmed. For the full sequence, see [A fault and its recovery](#a-fault-and-its-recovery).
+
 ![Dhruba AI overview](docs/visual-review/after/opening.jpg)
 
 ## Explore the interface
