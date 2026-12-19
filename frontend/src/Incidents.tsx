@@ -1,3 +1,4 @@
+import IncidentTrace from "./console/IncidentTrace";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -9,6 +10,8 @@ import {
   Check,
   ShieldCheck,
   FlaskConical,
+  History as HistoryIcon,
+  Radar,
 } from "lucide-react";
 import {
   api,
@@ -36,7 +39,10 @@ function Timeline({ events }: { events: Detail["events"] }) {
   const [expanded, toggle] = useState<number | null>(null);
   return (
     <section className="panel timeline">
-      <h3>Incident timeline</h3>
+      <h3>
+        <HistoryIcon size={19} />
+        Incident timeline
+      </h3>
       {events.map((event, k) => {
         const visible = (expanded ?? events.length - 1) === k;
         return (
@@ -63,7 +69,15 @@ function Evidence({ id }: { id: number }) {
   const action = useAction();
   const [downloaded, done] = useState(false);
   const [exporting, startExport] = useState(false);
-  if (!i) return <Wait error={error} />;
+  if (!i)
+    return (
+      <>
+        <Link className="textlink" to="/incidents">
+          ← Incident history
+        </Link>
+        <Wait error={error} />
+      </>
+    );
   const e = i.evidence;
   const local = i.service === "demo";
   const unit =
@@ -144,7 +158,7 @@ function Evidence({ id }: { id: number }) {
             {local && " · P95 " + fmt(e.p95, " ms")}
           </p>
           <h4>{local ? "Recent application logs" : "Probe results"}</h4>
-          <div className="logs">
+          <div className="logs" tabIndex={0} aria-label="Recorded observations">
             {e.logs?.length
               ? e.logs.map((l, k) => (
                   <div
@@ -280,20 +294,24 @@ function History({
   );
   return (
     <>
-      <div className="eyebrow">
-        Service history &nbsp; / &nbsp; All monitors
-      </div>
-      <div className="row title">
-        <h2>Incidents</h2>
-        <Link className="btn" to="/lab">
-          <FlaskConical size={16} />
-          Reliability Lab
-        </Link>
+      <div className="history-head">
+        <div>
+          <div className="eyebrow">Investigation center</div>
+          <div className="row title">
+            <h2>Incidents</h2>
+            <Link className="btn" to="/lab">
+              <FlaskConical size={16} />
+              Reliability Lab
+            </Link>
+          </div>
+        </div>
+        {data && <IncidentTrace records={data} />}
       </div>
       {!rows || !data ? (
         <Wait error={error} />
       ) : !data.length ? (
-        <div className="panel">
+        <div className="panel no-records">
+          <Radar size={37} />
           <h3>No incidents detected</h3>
           <p>Two consecutive violations will create an incident here.</p>
         </div>
@@ -344,6 +362,7 @@ function History({
           </div>
           {!rows.length ? (
             <div className="no-results">
+              <Search size={19} />
               No matching incidents.{" "}
               <button className="textlink" onClick={() => set(emptyFilters)}>
                 Clear filters
@@ -379,11 +398,42 @@ function History({
                     role="cell"
                     className={"severity " + i.severity.toLowerCase()}
                   >
-                    <i />
-                    {i.severity}
+                    <button
+                      aria-label={"Filter by " + i.severity}
+                      aria-pressed={severity === i.severity}
+                      onClick={() =>
+                        filter(
+                          "severity",
+                          severity === i.severity ? "" : i.severity,
+                        )
+                      }
+                    >
+                      <i />
+                      {i.severity}
+                    </button>
                   </div>
                   <div role="cell">
-                    <Badge i={i} />
+                    <button
+                      className="filter-by"
+                      aria-label={
+                        "Filter by " + (i.archived ? "Archived" : i.status)
+                      }
+                      aria-pressed={
+                        status === (i.archived ? "ARCHIVED" : i.status)
+                      }
+                      onClick={() =>
+                        filter(
+                          "status",
+                          status === (i.archived ? "ARCHIVED" : i.status)
+                            ? ""
+                            : i.archived
+                              ? "ARCHIVED"
+                              : i.status,
+                        )
+                      }
+                    >
+                      <Badge i={i} />
+                    </button>
                   </div>
                   <div role="cell">
                     <small>Detected</small>
@@ -413,7 +463,10 @@ export default function Incidents() {
   const [params] = useSearchParams();
   const id = Number(params.get("id"));
   return (
-    <div className="wrap page">
+    <div
+      key={id}
+      className={"wrap page " + (id ? "investigation" : "incidents")}
+    >
       {id ? (
         <Evidence key={id} id={id} />
       ) : (

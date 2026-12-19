@@ -1,3 +1,4 @@
+import { ServiceOrbit } from "./console/Instrument";
 import { useReducedMotion } from "framer-motion";
 import { useState } from "react";
 import {
@@ -9,6 +10,8 @@ import {
   Globe2,
   TimerReset,
   Flame,
+  ChartSpline,
+  Radio,
 } from "lucide-react";
 import {
   AreaChart,
@@ -47,7 +50,10 @@ function Chart({ span, slo }: { span: string; slo: number }) {
   return (
     <section className="panel chart">
       <div className="row">
-        <h3>Request reliability</h3>
+        <h3>
+          <ChartSpline size={21} />
+          Request reliability
+        </h3>
         <div className="legend">
           <span>━ Success{data && " · " + data.period + "s"}</span> &nbsp;{" "}
           <span>┄ SLO {slo}%</span>
@@ -65,16 +71,17 @@ function Chart({ span, slo }: { span: string; slo: number }) {
           >
             <defs>
               <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
-                <stop stopColor="#009888" stopOpacity=".19" />
-                <stop offset="1" stopColor="#009888" stopOpacity=".01" />
+                <stop stopColor="#6cebd4" stopOpacity=".19" />
+                <stop offset="1" stopColor="#6cebd4" stopOpacity=".01" />
               </linearGradient>
             </defs>
             <CartesianGrid
               vertical={false}
               strokeDasharray="3 5"
-              stroke="#dde4e1"
+              stroke="#b3fafa20"
             />
             <XAxis
+              tick={{ fill: "#9aafb6" }}
               dataKey="time"
               minTickGap={42}
               tickFormatter={clock}
@@ -83,6 +90,7 @@ function Chart({ span, slo }: { span: string; slo: number }) {
               tickMargin={12}
             />
             <YAxis
+              tick={{ fill: "#9aafb6" }}
               domain={[floor, 100]}
               tickFormatter={(x) => fmt(x, "%", 2)}
               axisLine={false}
@@ -92,8 +100,10 @@ function Chart({ span, slo }: { span: string; slo: number }) {
             <Tooltip
               contentStyle={{
                 borderRadius: 10,
+                backgroundColor: "#0b2028",
+                color: "#dcecea",
                 boxShadow: "0 6px 20px #00242514",
-                border: "1px solid #cadaD5",
+                border: "1px solid #31535c",
               }}
               cursor={{ stroke: "#426d71", strokeDasharray: "4 3" }}
               labelFormatter={(x) => clock(Number(x))}
@@ -102,7 +112,7 @@ function Chart({ span, slo }: { span: string; slo: number }) {
             <Area
               dataKey="success"
               type="linear"
-              stroke="#00796e"
+              stroke="#74ebd0"
               strokeWidth={2.5}
               fill="url(#shade)"
               isAnimationActive={!reduce}
@@ -113,13 +123,13 @@ function Chart({ span, slo }: { span: string; slo: number }) {
                 r: 5,
                 strokeWidth: 2,
                 stroke: "#fff",
-                fill: "#008274",
+                fill: "#4cdcc4",
               }}
               dot={samples.length === 1}
             />
             <ReferenceLine
               y={slo}
-              stroke="#b26813"
+              stroke="#eebb76"
               strokeWidth={1.5}
               strokeDasharray="6 5"
             />
@@ -151,7 +161,16 @@ function Allowance({ m }: { m: Stats }) {
             className="allowance"
             strokeDasharray={remaining + " 100"}
           />
-          <use href="#gauge" stroke="#09292e" strokeDasharray=".35 1.65" />
+          <use href="#gauge" stroke="#0b232b" strokeDasharray=".35 1.65" />
+          {m.remaining != null && (
+            <circle
+              className="gauge-point"
+              cx="9"
+              cy="111"
+              r="4.4"
+              style={{ transform: "rotate(" + remaining * 1.8 + "deg)" }}
+            />
+          )}
         </svg>
         <b>{fmt(m.remaining, "%", 1)}</b>
       </div>
@@ -285,7 +304,10 @@ function Websites({ span }: { span: string }) {
         data.map((s) => (
           <div className="row item monitor" key={s.id}>
             <div className="site">
-              <strong>{s.name}</strong>
+              <strong>
+                <Globe2 size={16} />
+                {s.name}
+              </strong>
               <small>{s.url}</small>
             </div>
             <div>
@@ -306,7 +328,7 @@ function Websites({ span }: { span: string }) {
                 {fmt(s.success, "%")} / {s.slo}%
               </strong>
               <small>
-                {s.objective} · {s.total} probes
+                {s.objective} · {s.total} {s.total === 1 ? "probe" : "probes"}
               </small>
             </div>
             <div>
@@ -363,66 +385,77 @@ export default function Dashboard() {
   } = usePoll<Stats>("metrics/overview?window=" + span);
   const action = useAction();
   return (
-    <div className="wrap page">
-      <div className="eyebrow">
-        Commerce API {m && <Health ok={m.healthy} />}
-      </div>
-      <div className="row title">
-        <h2>Reliability dashboard</h2>
-        <div className="flex gap-3 flex-wrap">
-          <div className="switch">
-            {["5m", "15m", "1h"].map((v) => (
-              <button
-                key={v}
-                aria-pressed={v === span}
-                onClick={() => select(v)}
-              >
-                {v}
-              </button>
-            ))}
+    <div className="wrap page dashboard">
+      <div className="command">
+        <div className="command-copy">
+          <div className="eyebrow">
+            Commerce API {m && <Health ok={m.healthy} />}
           </div>
-          <a
-            href="http://localhost:3000/d/dhruba"
-            className="btn"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Grafana <ArrowUpRight size={16} />
-          </a>
+          <div className="row title">
+            <h2>
+              Mission <em>Control</em>
+            </h2>
+          </div>
+          {m && (
+            <small className="sampling">
+              <Radio size={15} /> Refreshed · {date(m.refreshed)}{" "}
+              <span>Scrape · {clock(m.scrape)}</span>
+            </small>
+          )}
+          <div className="tools">
+            <div className="flex gap-3 flex-wrap">
+              <div className="switch">
+                {["5m", "15m", "1h"].map((v) => (
+                  <button
+                    key={v}
+                    aria-pressed={v === span}
+                    onClick={() => select(v)}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+              {m && (
+                <label className="inline">
+                  Success SLO{" "}
+                  <select
+                    value={m.slo}
+                    disabled={action.busy}
+                    onChange={(e) =>
+                      action.run(async () => {
+                        await api("settings", "PATCH", {
+                          slo: Number(e.target.value),
+                        });
+                        refresh();
+                      })
+                    }
+                  >
+                    {targets.map((t) => (
+                      <option key={t} value={t}>
+                        {t}%
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <a
+                href="http://localhost:3000/d/dhruba"
+                className="btn"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Grafana <ArrowUpRight size={16} />
+              </a>
+            </div>
+          </div>
         </div>
+        {m && <ServiceOrbit m={m} />}
       </div>
       {action.error && <Wait error={action.error} />}
       {!m ? (
         <Wait error={error} />
       ) : (
         <>
-          <div className="row sampling">
-            <small>
-              Refreshed · {date(m.refreshed)} &nbsp; / &nbsp; Scrape{" "}
-              {clock(m.scrape)} &nbsp; / &nbsp; Last {span}
-            </small>
-            <label className="inline">
-              Success SLO{" "}
-              <select
-                value={m.slo}
-                disabled={action.busy}
-                onChange={(e) =>
-                  action.run(async () => {
-                    await api("settings", "PATCH", {
-                      slo: Number(e.target.value),
-                    });
-                    refresh();
-                  })
-                }
-              >
-                {targets.map((t) => (
-                  <option key={t} value={t}>
-                    {t}%
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
           <Metrics m={m} />
           <div className="visuals">
             <Chart span={span} slo={m.slo} />

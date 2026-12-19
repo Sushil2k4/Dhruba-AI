@@ -180,7 +180,7 @@ void main(){
   color=vec4(tint*value,1.);
 }`;
 
-function compile(gl: WebGL2RenderingContext, vs: string, fs: string) {
+export function compile(gl: WebGL2RenderingContext, vs: string, fs: string) {
   const program = gl.createProgram()!;
   for (const [kind, src] of [
     [gl.VERTEX_SHADER, vs],

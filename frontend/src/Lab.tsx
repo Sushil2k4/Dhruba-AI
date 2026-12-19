@@ -1,3 +1,4 @@
+import { Chamber } from "./console/Instrument";
 import { useState } from "react";
 import { Activity, Clock3, Power, RotateCcw, Play } from "lucide-react";
 import { api, useAction, usePoll, type Stats, type Incident } from "./api";
@@ -98,10 +99,9 @@ function Signal({
       : "Watching for two consecutive violations."
     : open.length
       ? firstPass
-        ? firstPass +
-          " of " +
-          open.length +
-          " open incidents have one healthy check. Awaiting a second."
+        ? open.length === 1
+          ? "First healthy check passed. Awaiting confirmation."
+          : `First check passed for ${firstPass} of ${open.length} open incidents. Awaiting confirmation.`
         : "Fault injection is off. Waiting for healthy evaluations."
       : breach
         ? "A monitored signal is outside its limit."
@@ -112,23 +112,22 @@ function Signal({
             : "No open demo incidents. Choose a fault to test the service.";
   return (
     <>
-      <div className={"signal " + state} aria-live="polite">
-        <div className="beacon" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <img src="/star.svg" alt="" />
-        </div>
-        <div className="signal-copy">
-          <h3>{status}</h3>
-          <p>{text}</p>
-        </div>
-        <div className="probe-status">
-          <small>Health endpoint</small>
-          <strong className={f.healthy ? "" : "failed"}>
-            <i className="dot" />
-            {f.healthy ? "Passing" : "Failing"}
-          </strong>
+      <div className="panel lab-scene">
+        <div className={"field-state " + state}>
+          <div className={"signal " + state} aria-live="polite">
+            <div className="signal-copy">
+              <h3>{status}</h3>
+              <p>{text}</p>
+            </div>
+            <div className="probe-status">
+              <small>Health endpoint</small>
+              <strong className={f.healthy ? "" : "failed"}>
+                <i className="dot" />
+                {f.healthy ? "Passing" : "Failing"}
+              </strong>
+            </div>
+          </div>
+          <Chamber mode={f.mode} m={m} healthy={f.healthy} condition={state} />
         </div>
       </div>
       {m ? (
@@ -203,7 +202,9 @@ export default function Lab() {
     <div className="wrap page lab">
       <div className="eyebrow">Commerce API</div>
       <div className="row title">
-        <h2>Reliability Lab</h2>
+        <h2>
+          Reliability <em>Lab</em>
+        </h2>
         <span className="tag">Local simulation</span>
       </div>
       <p>
@@ -215,8 +216,12 @@ export default function Lab() {
       ) : (
         <>
           <div className="lab-grid">
-            <div className="panel scenario-panel">
-              <h3>Fault injection</h3>
+            <div
+              className={"panel scenario-panel" + (active ? " running" : "")}
+            >
+              <h3>
+                <Activity size={20} /> Fault injection
+              </h3>
               <div className="scenarios">
                 {options.map(([id, title, copy, Icon]) => (
                   <button

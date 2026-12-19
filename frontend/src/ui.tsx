@@ -2,6 +2,8 @@ import { Link } from "react-router-dom";
 import { useState } from "react";
 import {
   Activity,
+  LoaderCircle,
+  CircleAlert,
   ChevronRight,
   Clock3,
   CircleCheck,
@@ -21,6 +23,7 @@ import type { ReactNode } from "react";
 export function Wait({ error }: { error?: string }) {
   return (
     <div role="status" className={error ? "alert" : "loading"}>
+      {error ? <CircleAlert size={20} /> : <LoaderCircle size={20} />}
       {error || "Reading observations…"}
     </div>
   );
@@ -56,7 +59,7 @@ export function Tile({
       </small>
       {trend && <Trend values={trend} />}
 
-      <b>{value}</b>
+      <b key={value}>{value}</b>
       {sub && <small>{sub}</small>}
     </div>
   );
@@ -163,9 +166,12 @@ export function IncidentList({
     (x) => !x.resolved_at && !x.archived && (!demo || x.service === "demo"),
   );
   return (
-    <section className="panel">
+    <section className="panel open-list">
       <div className="row">
-        <h3>Open incidents {items && "· " + items.length}</h3>
+        <h3>
+          <Activity size={19} />
+          Open incidents {items && <span>{items.length}</span>}
+        </h3>
         <Link className="textlink" to="/incidents">
           View history →
         </Link>

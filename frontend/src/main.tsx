@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -8,8 +8,8 @@ import {
   Link,
   useLocation,
 } from "react-router-dom";
-import { Github, ArrowUpRight } from "lucide-react";
-import { MotionConfig } from "framer-motion";
+import { Github, ArrowUpRight, Play, Pause } from "lucide-react";
+import { motion, MotionConfig } from "framer-motion";
 import Home from "./Home";
 import Incidents from "./Incidents";
 import Lab from "./Lab";
@@ -18,6 +18,9 @@ import "@fontsource/instrument-serif/latin-400-italic.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "./style.css";
 import "./observatory/story.css";
+import Ambience from "./console/Ambience";
+import { Wait } from "./ui";
+import "./console/environment.css";
 
 const Dashboard = lazy(() => import("./Dashboard"));
 const links = [
@@ -32,6 +35,7 @@ const repo = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/i.test(configured)
   : "https://github.com/Sushil2k4/Dhruba-AI";
 function App() {
   const loc = useLocation();
+  const [paused, pause] = useState(false);
   const current = links.find((l) => l[0] === loc.pathname) ?? links[0];
   const home = current[0] === "/";
   const incidentId = new URLSearchParams(loc.search).get("id");
@@ -42,7 +46,11 @@ function App() {
   }, [loc.pathname, incidentId, home, current]);
   return (
     <MotionConfig reducedMotion="user">
-      <div className={home ? "experience" : "console"}>
+      <div
+        className={home ? "experience" : "console"}
+        data-paused={!home && paused ? "" : undefined}
+      >
+        {!home && <Ambience />}
         <a className="skip" href="#main">
           Skip to content
         </a>
@@ -58,9 +66,30 @@ function App() {
               {links.map(([path, label]) => (
                 <NavLink key={path} to={path}>
                   {label}
+                  {!home && path === loc.pathname && (
+                    <motion.span
+                      className="route-marker"
+                      aria-hidden="true"
+                      layoutId="route-marker"
+                      transition={{
+                        duration: paused ? 0 : 0.32,
+                        ease: [0.22, 0.7, 0.2, 1],
+                      }}
+                    />
+                  )}
                 </NavLink>
               ))}
             </nav>
+            {!home && (
+              <button
+                className="hold"
+                aria-label={paused ? "Resume motion" : "Pause motion"}
+                title={paused ? "Resume motion" : "Pause motion"}
+                onClick={() => pause(!paused)}
+              >
+                {paused ? <Play size={15} /> : <Pause size={15} />}
+              </button>
+            )}
             <a className="github" href={repo} target="_blank" rel="noreferrer">
               <Github size={17} /> GitHub <ArrowUpRight size={15} />
             </a>
@@ -72,7 +101,11 @@ function App() {
               path="/dashboard"
               element={
                 <Suspense
-                  fallback={<div className="wrap page">Loading dashboard…</div>}
+                  fallback={
+                    <div className="wrap page">
+                      <Wait />
+                    </div>
+                  }
                 >
                   <Dashboard />
                 </Suspense>
