@@ -8,7 +8,20 @@ Dhruba AI is a local reliability lab for a running FastAPI service. Introduce HT
 
 Prometheus supplies the measurements. Deterministic rules open and resolve incidents. Gemini can review the evidence on request. All monitoring and recovery features work without an API key.
 
-![Dhruba AI overview](docs/home.png)
+![Dhruba AI overview](docs/visual-review/after/opening.jpg)
+
+## Explore the interface
+
+The React 19 and TypeScript frontend uses Vite, Framer Motion and Recharts. A custom WebGL 2 renderer uses GLSL shaders to fold Polaris into signal paths and an error-budget ring as you scroll. The Overview includes illustrative exercises. Operational readings come from the monitoring API.
+
+| View | What to look for |
+| --- | --- |
+| [Overview](docs/visual-review/after/chapter1.jpg) | Select a component to follow a request through the system. |
+| [Dashboard](docs/visual-review/after/dashboard.jpg) | Cycle the health instrument, compare success against the SLO and review [website probes](docs/visual-review/after/probes.jpg). |
+| [Reliability Lab](docs/visual-review/after/lab.jpg) | Inspect traffic, the API and Prometheus in an isometric SVG view. |
+| [Incidents](docs/visual-review/after/incidents.jpg) | Select a recovery time to open the incident, inspect logs and review [saved Gemini analysis](docs/visual-review/after/case.jpg). |
+
+Pause motion from the page controls. The interface respects reduced-motion preferences and provides SVG fallbacks when WebGL is unavailable. See the [screenshot gallery](docs/visual-review/README.md) for mobile layouts and intermediate scroll positions.
 
 ## Start locally
 
@@ -144,22 +157,24 @@ For an opt-in integration run, wait for a healthy stack with default settings an
 
 The [GitHub Actions workflow](.github/workflows/ci.yml) is configured to run the offline tests, TypeScript, lint, frontend build and Compose image builds on pushes and pull requests. CI requires no Gemini key. The live exercise and browser checks run separately.
 
-For an optional read-only browser regression check, start the stack and use an installed Google Chrome with Playwright. The script clicks through the four pages, checks window selection and responsive widths, and intercepts a dashboard request in that browser to exercise error handling.
+For an optional read-only browser regression check, start the stack and use an installed Google Chrome with Playwright. The suites click through the four pages, check filtering, chart windows, motion fallbacks and responsive widths, and intercept a dashboard request in that browser to exercise error handling.
 
 ```powershell
 .\.venv\Scripts\python -m pip install playwright
 .\.venv\Scripts\python frontend/tests/browser.py
+.\.venv\Scripts\python frontend/tests/observatory.py
+.\.venv\Scripts\python frontend/tests/console.py
 ```
 
-## Captures from a local run
+## A fault and its recovery
 
-The following images record a real exercise. Open the local console for current values.
+![Dashboard showing the effect of a controlled failure on request success](docs/visual-review/after/dashboard.jpg)
 
-![Dashboard during an injected error fault](docs/dashboard-fault.png)
+These screenshots show a local test. The service can pass its current health check while failures still count against the five-minute budget.
 
-[Grafana verification](docs/grafana.png) shows the corresponding success-rate dip and error spike in independent Prometheus queries.
-
-[Lab during injection](docs/lab-running.png) · [Incident evidence](docs/evidence.png) · [Incident timeline and history](docs/incidents.png) · [After restoration](docs/dashboard.png) · [Idle lab](docs/lab.png)
+| Fault detected | Waiting for healthy evaluations | Recovery confirmed |
+| --- | --- | --- |
+| ![Active fault](docs/visual-review/after/active.jpg) | ![Verifying recovery](docs/visual-review/after/verifying.jpg) | ![Verified recovery](docs/visual-review/after/recovered.jpg) |
 
 ## Limits
 

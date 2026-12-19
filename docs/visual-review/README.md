@@ -1,27 +1,20 @@
 # Dhruba AI visual review
 
-Chrome captured the production app at 100% zoom with a 1440 × 900 viewport and one device pixel per CSS pixel. The baseline is `265946f` on `ui-overhaul`. The monitoring data changed between sessions. The dip on the dashboard comes from a controlled failure in the local Commerce API.
+Chrome captured the production app at 100% zoom with a 1440 × 900 viewport. The dashboard dip comes from a controlled failure in the local Commerce API.
 
-| Page | Before | After |
-| --- | --- | --- |
-| Opening | [![Previous opening](before/opening.jpg)](before/opening.jpg) | [![New opening](after/opening.jpg)](after/opening.jpg) |
-| Dashboard | [![Previous dashboard](before/dashboard.jpg)](before/dashboard.jpg) | [![New dashboard](after/dashboard.jpg)](after/dashboard.jpg) |
-| Reliability Lab | [![Previous lab](before/lab.jpg)](before/lab.jpg) | [![New lab](after/lab.jpg)](after/lab.jpg) |
-| Incidents | [Previous full history](before/incidents.jpg) | [New full history](after/incidents.jpg) |
-| Investigation | [![Previous evidence](before/case.jpg)](before/case.jpg) | [![New evidence](after/case.jpg)](after/case.jpg) |
-| Full Overview | [Previous scroll document](before/overview.jpg) | [New scroll document](after/overview.jpg) |
+[Overview](after/overview.jpg) · [Opening](after/opening.jpg) · [Dashboard](after/dashboard.jpg) · [Reliability Lab](after/lab.jpg) · [Incidents](after/incidents.jpg) · [Investigation](after/case.jpg)
 
 ## Follow the camera
 
 One fixed WebGL canvas changes shape during the scroll. A full-page screenshot only records one camera position. The viewport captures below show the individual scenes.
 
-| Scene | Before | After | Interaction |
-| --- | --- | --- | --- |
-| Polaris | [Opening](before/opening.jpg) | [Cursor response](after/polaris.jpg) | [Transition to signal paths](after/transition.jpg) |
-| Architecture | [Diagram](before/chapter1.jpg) | [Component map](after/chapter1.jpg) | Select or focus a component to read its role. |
-| Error budget | [Calculator](before/chapter2.jpg) | [Budget ring](after/chapter2.jpg) | [20 failed requests in the illustrative model](after/breach.jpg) |
-| Incident response | [Steps](before/chapter3.jpg) | [Breach](after/chapter3.jpg) | [Resolution in the walkthrough](after/resolution.jpg) |
-| Launch | [Closing scene](before/chapter4.jpg) | [Closing scene](after/chapter4.jpg) | Open the dashboard or the lab. |
+| Scene | After | Interaction |
+| --- | --- | --- |
+| Polaris | [Cursor response](after/polaris.jpg) | [Transition to signal paths](after/transition.jpg) |
+| Architecture | [Component map](after/chapter1.jpg) | Select or focus a component to read its role. |
+| Error budget | [Budget ring](after/chapter2.jpg) | [20 failed requests in the illustrative model](after/breach.jpg) |
+| Incident response | [Breach](after/chapter3.jpg) | [Resolution in the walkthrough](after/resolution.jpg) |
+| Launch | [Closing scene](after/chapter4.jpg) | Open the dashboard or the lab. |
 
 ## Inspect a live failure
 
